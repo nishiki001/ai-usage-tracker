@@ -19,12 +19,7 @@ import {PROVIDERS, getProvider, fetchProvider} from './lib/registry.js';
 import {listAccounts, displayName} from './lib/accounts.js';
 import {NotifyState, thresholdToNotify, windowKey} from './lib/notify.js';
 
-const MENU_WIDTH = 320; // content width of the dropdown, in pixels
-const LABEL_W = 92;     // meter name column
-const PCT_W = 38;       // "100%" column
-const RESET_W = 56;     // "6d 23h" column
-const GAP = 8;
-const BAR_W = MENU_WIDTH - LABEL_W - PCT_W - RESET_W - 3 * GAP;
+const MENU_WIDTH = 236; // content width of the dropdown, in pixels
 const FLIP_MS = 170; // each half of the card-flip between tools
 
 // A provider's logo, looked up in this order (no vendor artwork is shipped):
@@ -97,37 +92,37 @@ function ago(date) {
     return `${Math.floor(s / 3600)}h ago`;
 }
 
-const fixed = (text, width, cls, align = Clutter.ActorAlign.START) => {
-    const l = new St.Label({text, width, style_class: cls, y_align: Clutter.ActorAlign.CENTER});
-    l.clutter_text.x_align = align === Clutter.ActorAlign.END ? 2 /* Pango.Alignment.RIGHT */ : 0;
-    l.clutter_text.ellipsize = 3; // Pango.EllipsizeMode.END
-    return l;
-};
-
-// One limit on one line: "Weekly  [=====-----]  34%  4d 23h".
+// One limit: "Session            43% · 3h 29m" over a thin bar.
 const MeterItem = GObject.registerClass(
 class MeterItem extends PopupMenu.PopupBaseMenuItem {
     _init(meter, showLeft) {
         super._init({reactive: false, can_focus: false, style_class: 'aiu-meter-item'});
         const shown = showLeft ? 100 - meter.used : meter.used;
-        const box = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, width: MENU_WIDTH});
-        const row = new St.BoxLayout({style_class: 'aiu-meter-row', width: MENU_WIDTH});
+        const box = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: 'aiu-meter', width: MENU_WIDTH});
 
-        row.add_child(fixed(meter.label, LABEL_W, 'aiu-meter-label'));
-
-        const track = new St.Widget({style_class: 'aiu-bar-track', width: BAR_W, y_align: Clutter.ActorAlign.CENTER});
-        track.add_child(new St.Widget({
-            style_class: `aiu-bar-fill ${levelClass(meter.used)}`,
-            width: Math.max(shown > 0 ? 3 : 0, Math.round(BAR_W * shown / 100)),
+        const row = new St.BoxLayout({x_expand: true});
+        const label = new St.Label({text: meter.label, x_expand: true, style_class: 'aiu-meter-label', y_align: Clutter.ActorAlign.CENTER});
+        label.clutter_text.ellipsize = 3; // Pango.EllipsizeMode.END
+        row.add_child(label);
+        row.add_child(new St.Label({
+            text: `${Math.round(shown)}%${showLeft ? ' left' : ''}`,
+            style_class: `aiu-meter-pct ${levelClass(meter.used)}`,
+            y_align: Clutter.ActorAlign.CENTER,
         }));
-        row.add_child(new St.Bin({child: track, y_align: Clutter.ActorAlign.CENTER, style_class: 'aiu-bar-bin'}));
-
-        row.add_child(fixed(`${Math.round(shown)}%`, PCT_W, `aiu-meter-pct ${levelClass(meter.used)}`, Clutter.ActorAlign.END));
-        row.add_child(fixed(shortReset(meter.resetsAt), RESET_W, 'aiu-meter-reset', Clutter.ActorAlign.END));
+        const reset = shortReset(meter.resetsAt);
+        if (reset)
+            row.add_child(new St.Label({text: ` · ${reset}`, style_class: 'aiu-meter-reset', y_align: Clutter.ActorAlign.CENTER}));
         box.add_child(row);
 
+        const track = new St.Widget({style_class: 'aiu-bar-track', width: MENU_WIDTH});
+        track.add_child(new St.Widget({
+            style_class: `aiu-bar-fill ${levelClass(meter.used)}`,
+            width: Math.max(shown > 0 ? 2 : 0, Math.round(MENU_WIDTH * shown / 100)),
+        }));
+        box.add_child(track);
+
         if (meter.detail) {
-            const detail = new St.Label({text: meter.detail, style_class: 'aiu-meter-sub', width: MENU_WIDTH});
+            const detail = new St.Label({text: meter.detail, style_class: 'aiu-meter-sub'});
             detail.clutter_text.ellipsize = 3;
             box.add_child(detail);
         }
@@ -386,14 +381,12 @@ class Indicator extends PanelMenu.Button {
             gicon: Gio.icon_new_for_string(GLib.build_filenamev([this._ext.path, 'icons', 'ai-usage-symbolic.svg'])),
             style_class: 'aiu-top-icon', y_align: Clutter.ActorAlign.CENTER,
         }));
-        const titles = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
-        titles.add_child(new St.Label({text: 'AI Usage', style_class: 'aiu-title'}));
+        tbox.add_child(new St.Label({text: 'AI Usage', style_class: 'aiu-title', y_align: Clutter.ActorAlign.CENTER}));
         const times = visible.map(p => this._results.get(p.id)?.fetchedAt).filter(Boolean);
-        titles.add_child(new St.Label({
-            text: times.length ? `Updated ${ago(new Date(Math.min(...times)))}` : 'Checking…',
-            style_class: 'aiu-subtitle',
+        tbox.add_child(new St.Label({
+            text: times.length ? ago(new Date(Math.min(...times))) : 'checking…',
+            style_class: 'aiu-subtitle', x_expand: true, y_align: Clutter.ActorAlign.CENTER,
         }));
-        tbox.add_child(titles);
         tbox.add_child(iconButton('view-refresh-symbolic', 'Refresh now', () => this.refresh(true)));
         tbox.add_child(iconButton('emblem-system-symbolic', 'Settings', () => {
             this.menu.close();
@@ -405,12 +398,14 @@ class Indicator extends PanelMenu.Button {
         for (const p of visible) {
             const res = this._results.get(p.id);
 
-            this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+            const sep = new PopupMenu.PopupSeparatorMenuItem();
+            sep.add_style_class_name('aiu-sep');
+            this.menu.addMenuItem(sep);
 
             // Account row: logo, name, "Label · Plan".
             const header = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false, style_class: 'aiu-header-item'});
             const hbox = new St.BoxLayout({style_class: 'aiu-header-box', width: MENU_WIDTH});
-            hbox.add_child(this._logo(p, 16));
+            hbox.add_child(this._logo(p, 14));
             hbox.add_child(new St.Label({text: p.name, y_align: Clutter.ActorAlign.CENTER, style_class: 'aiu-header'}));
             const meta = [p.label, res?.plan].filter(Boolean).join(' · ');
             const metaLabel = new St.Label({text: meta, x_expand: true, y_align: Clutter.ActorAlign.CENTER, style_class: 'aiu-header-meta'});
