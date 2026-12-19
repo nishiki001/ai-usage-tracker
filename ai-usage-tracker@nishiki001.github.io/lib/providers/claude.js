@@ -2,6 +2,7 @@
 // Reads the OAuth login Claude Code saved; never refreshes or rewrites it.
 
 import GLib from 'gi://GLib';
+import {expandHome} from '../accounts.js';
 import {HOME, path, readJson, http, httpProblem, clampPct, capitalize, toDate} from '../common.js';
 
 const RENEW = 'Use Claude Code in a terminal (`claude`) and it will renew it.';
@@ -45,14 +46,18 @@ export default {
     apps: {ids: ['com.anthropic.Claude.desktop', 'claude-desktop.desktop', 'claude.desktop'], name: /^Claude$/},
     minInterval: 120,
     setup: 'Sign in to Claude Code (`claude`) with a Pro or Max subscription.',
+    accounts: {kind: 'folder', hint: 'Claude config folder', example: '~/.claude-work',
+        howto: 'Sign in with CLAUDE_CONFIG_DIR=<folder> claude'},
 
-    async fetch(session) {
-        const dir = GLib.getenv('CLAUDE_CONFIG_DIR') || path(HOME, '.claude');
+    async fetch(session, account = {}) {
+        const dir = expandHome(account.location) || GLib.getenv('CLAUDE_CONFIG_DIR') || path(HOME, '.claude');
         let oauth;
         try {
             oauth = (await readJson(path(dir, '.credentials.json'))).claudeAiOauth;
         } catch (_e) {
-            return {status: 'unavailable', meters: [], message: 'Claude Code is not signed in on this computer.'};
+            return {status: 'unavailable', meters: [], message: account.location
+                ? `No Claude login found in ${account.location}.`
+                : 'Claude Code is not signed in on this computer.'};
         }
         if (!oauth?.accessToken)
             return {status: 'unavailable', meters: [], message: 'Claude Code is not signed in with a Claude subscription.'};

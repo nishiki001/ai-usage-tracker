@@ -41,3 +41,12 @@
 
 .popup-menu-item.aiu-action { padding-top: 4px; padding-bottom: 4px; font-size: 0.9em; }
 .aiu-updated { font-size: 0.8em; opacity: 0.55; }
+
+/* ---- accounts ---- */
+.aiu-panel-label { font-size: 0.85em; opacity: 0.75; }
+.aiu-account-label {
+  font-size: 0.75em;
+  padding: 0 6px;
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.12);
+}

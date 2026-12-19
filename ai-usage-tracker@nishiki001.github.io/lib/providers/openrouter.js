@@ -35,10 +35,12 @@ export default {
     icons: ['openrouter'],
     minInterval: 300,
     apiKey: {env: ['OPENROUTER_API_KEY'], hint: 'API key from openrouter.ai/keys'},
+    accounts: {kind: 'key', hint: 'API key', howto: 'Paste the key in Settings'},
     setup: 'Paste an OpenRouter API key in Settings.',
 
-    async fetch(session) {
-        const key = await getSecret('openrouter', this.apiKey.env);
+    async fetch(session, account = {}) {
+        const id = account.id ?? 'openrouter';
+        const key = await getSecret(id, account.isDefault === false ? [] : this.apiKey.env);
         if (!key)
             return {status: 'unavailable', meters: [], message: 'No OpenRouter API key set.'};
         const headers = {'Authorization': `Bearer ${key}`, 'Accept': 'application/json'};

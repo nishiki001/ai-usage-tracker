@@ -5,6 +5,7 @@
 // AI Pro / Ultra accounts in June 2026; Standard, Enterprise and Workspace
 // accounts still work. Antigravity users should use the Antigravity provider.
 
+import {expandHome} from '../accounts.js';
 import {HOME, path, readFirstJson, http, httpProblem, groupSharedQuotas, toDate, capitalize} from '../common.js';
 
 const BASE = 'https://cloudcode-pa.googleapis.com/v1internal';
@@ -29,11 +30,16 @@ export default {
     minInterval: 120,
     experimental: true,
     setup: 'Sign in to the Gemini CLI (`gemini`) with a Google account it supports.',
+    accounts: {kind: 'folder', hint: 'Folder containing oauth_creds.json', example: '~/.gemini-work/.gemini',
+        howto: 'Sign in with HOME=<parent folder> gemini'},
 
-    async fetch(session) {
-        const [creds] = await readFirstJson([path(HOME, '.gemini', 'oauth_creds.json')]);
+    async fetch(session, account = {}) {
+        const dir = expandHome(account.location) || path(HOME, '.gemini');
+        const [creds] = await readFirstJson([path(dir, 'oauth_creds.json')]);
         if (!creds?.access_token)
-            return {status: 'unavailable', meters: [], message: 'Gemini CLI is not signed in on this computer.'};
+            return {status: 'unavailable', meters: [], message: account.location
+                ? `No Gemini CLI login found in ${account.location}.`
+                : 'Gemini CLI is not signed in on this computer.'};
         if (creds.expiry_date && creds.expiry_date < Date.now())
             return {status: 'error', code: 'expired', meters: [], message: `Saved Gemini CLI login has expired. ${RENEW}`};
 

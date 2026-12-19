@@ -7,7 +7,10 @@ import {path, readFirstJson, runCommand, findProgram, http, httpProblem, clampPc
 const CONFIG = GLib.get_user_config_dir();
 const LABELS = {premium_interactions: 'Premium requests', chat: 'Chat', completions: 'Code completions'};
 
-async function findToken() {
+async function findToken(user) {
+    const gh = findProgram('gh');
+    if (user) // a specific account: only gh can pick between logins
+        return gh ? runCommand([gh, 'auth', 'token', '--hostname', 'github.com', '--user', user], 15) : null;
     const [json] = await readFirstJson([
         path(CONFIG, 'github-copilot', 'apps.json'),
         path(CONFIG, 'github-copilot', 'hosts.json'),
@@ -16,7 +19,6 @@ async function findToken() {
         if (host.startsWith('github.com') && v?.oauth_token)
             return v.oauth_token;
     }
-    const gh = findProgram('gh');
     return gh ? runCommand([gh, 'auth', 'token'], 15) : null;
 }
 
@@ -49,11 +51,17 @@ export default {
     icons: ['github-copilot', 'copilot-github'],
     minInterval: 300,
     setup: 'Sign in with the GitHub CLI (`gh auth login`) or a Copilot editor plugin, on an account with Copilot.',
+    accounts: {kind: 'username', hint: 'GitHub username', example: 'octocat',
+        howto: 'Add the login with gh auth login (gh keeps several)'},
 
-    async fetch(session) {
-        const token = await findToken();
-        if (!token)
-            return {status: 'unavailable', meters: [], message: 'No GitHub login found (gh CLI or Copilot plugin).'};
+    async fetch(session, account = {}) {
+        const user = account.location?.trim();
+        const token = await findToken(user);
+        if (!token) {
+            return {status: 'unavailable', meters: [], message: user
+                ? `The GitHub CLI has no login for ${user}.`
+                : 'No GitHub login found (gh CLI or Copilot plugin).'};
+        }
         const res = await http(session, 'GET', 'https://api.github.com/copilot_internal/user', {
             'Authorization': `token ${token}`,
             'Accept': 'application/json',

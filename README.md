@@ -34,7 +34,7 @@ and if usage jumps past several steps at once you get a single alert. It
 remembers what it already told you, so logging in again doesn't repeat alerts.
 The steps are configurable.
 
-**Settings** let you change the flip interval, show just the single tightest
+**Settings** let you add more accounts per tool (see below), change the flip interval, show just the single tightest
 limit across all tools, show every tool side by side, or show usage left
 instead of used.
 
@@ -64,6 +64,25 @@ say which models share one. Models in the same pool
 always report identical numbers, so the tracker merges identical ones into a
 single bar (e.g. "Gemini models" and "Claude models" in Antigravity). If they ever
 diverge, they're shown separately.
+
+## Several accounts per tool
+
+Have two Claude subscriptions, or a work and a personal Codex? Open Settings,
+expand the tool and choose **Add another account**. Give each account a label
+("Main", "Work", ...); labels show next to the number in the top bar and as a
+tag in the menu.
+
+| Tool | An extra account is | How to sign it in |
+|---|---|---|
+| Claude | its config folder, e.g. `~/.claude-work` | `CLAUDE_CONFIG_DIR=~/.claude-work claude` |
+| Codex | its home folder, e.g. `~/.codex-work` | `CODEX_HOME=~/.codex-work codex login` |
+| Gemini CLI | the folder with its `oauth_creds.json` | `HOME=~/gemini-work gemini` (folder `~/gemini-work/.gemini`) |
+| Copilot | a GitHub username | `gh auth login` (the GitHub CLI keeps several logins) |
+| Z.AI, OpenRouter | another API key | paste it in Settings |
+| Antigravity | one account only | its login lives in the system keyring |
+
+Plan names are shown per account (Pro, Max, Google AI Pro, Plus, ...). Codex
+reads the plan from its usage data, or from the login token Codex saved.
 
 ## Install
 

@@ -47,16 +47,30 @@ function rememberPlan(id, plan) {
     }
 }
 
-export async function fetchProvider(provider, session) {
+/**
+ * Fetch one account of a provider. `account` comes from listAccounts();
+ * without it, the provider's default account is used.
+ */
+export async function fetchProvider(provider, session, account = null) {
+    account ??= {id: provider.id, provider: provider.id, label: '', location: '', isDefault: true};
     let res;
     try {
-        res = await provider.fetch(session);
+        res = await provider.fetch(session, account);
     } catch (e) {
         res = {status: 'error', meters: [], message: `${provider.name}: ${e.message}`};
     }
+    // An extra account was added on purpose: if it isn't set up, say so rather than hide it.
+    if (!account.isDefault && res.status === 'unavailable') {
+        const howto = provider.accounts?.howto ? ` ${provider.accounts.howto}.` : '';
+        res = {...res, status: 'error', message: `${res.message ?? 'Not set up.'}${howto}`};
+    }
     if (res.plan)
-        rememberPlan(provider.id, res.plan);
-    else if (res.status !== 'unavailable' && plans()[provider.id])
-        res = {...res, plan: plans()[provider.id]};
-    return {meters: [], ...res, id: provider.id, name: provider.name, fetchedAt: new Date()};
+        rememberPlan(account.id, res.plan);
+    else if (res.status !== 'unavailable' && plans()[account.id])
+        res = {...res, plan: plans()[account.id]};
+    return {
+        meters: [], ...res,
+        id: account.id, providerId: provider.id, name: provider.name, label: account.label,
+        fetchedAt: new Date(),
+    };
 }

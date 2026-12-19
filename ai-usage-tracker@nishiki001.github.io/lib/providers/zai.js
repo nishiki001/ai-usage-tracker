@@ -29,10 +29,12 @@ export default {
     minInterval: 120,
     experimental: true,
     apiKey: {env: ['ZAI_API_KEY', 'Z_AI_API_KEY'], hint: 'API key from z.ai → API Keys'},
+    accounts: {kind: 'key', hint: 'API key', howto: 'Paste the key in Settings'},
     setup: 'Paste your Z.AI API key in Settings.',
 
-    async fetch(session) {
-        const key = await getSecret('zai', this.apiKey.env);
+    async fetch(session, account = {}) {
+        const id = account.id ?? 'zai';
+        const key = await getSecret(id, account.isDefault === false ? [] : this.apiKey.env);
         if (!key)
             return {status: 'unavailable', meters: [], message: 'No Z.AI API key set.'};
         const res = await http(session, 'GET', 'https://api.z.ai/api/monitor/usage/quota/limit',

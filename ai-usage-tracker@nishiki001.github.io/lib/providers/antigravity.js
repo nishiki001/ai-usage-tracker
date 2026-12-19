@@ -168,6 +168,8 @@ export default {
     apps: {ids: ['antigravity.desktop', 'antigravity-app.desktop', 'google-antigravity.desktop'], name: /^(Google )?Antigravity$/},
     minInterval: 120,
     setup: 'Install the Antigravity CLI (`agy`) and sign in, or open the Antigravity app.',
+    // One account only: agy and the app keep their login in the system keyring.
+    accounts: null,
 
     async fetch(session) {
         const [cli, app] = await Promise.all([viaCli(), viaApp(session)]);

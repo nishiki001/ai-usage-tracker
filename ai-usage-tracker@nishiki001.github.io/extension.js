@@ -15,7 +15,8 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
 import {makeSession, formatReset, headline} from './lib/common.js';
-import {PROVIDERS, fetchProvider} from './lib/registry.js';
+import {PROVIDERS, getProvider, fetchProvider} from './lib/registry.js';
+import {listAccounts, displayName} from './lib/accounts.js';
 import {NotifyState, thresholdToNotify, windowKey} from './lib/notify.js';
 
 const MENU_WIDTH = 230; // content width of the dropdown, in pixels
@@ -143,7 +144,7 @@ class Indicator extends PanelMenu.Button {
         this._notifyState = new NotifyState();
         this._gicon = Gio.icon_new_for_string(`${ext.path}/icons/ai-usage-symbolic.svg`);
         this._logos = new Map(PROVIDERS.map(p => [p.id, providerLogo(p, ext.path)]));
-        this._cycleId = null; // provider currently shown in "cycle" mode
+        this._cycleId = null; // account currently shown in "cycle" mode
 
         this._panelBox = new St.BoxLayout({style_class: 'panel-status-menu-box aiu-panel'});
         this.add_child(this._panelBox);
@@ -155,7 +156,7 @@ class Indicator extends PanelMenu.Button {
             }
         });
 
-        this._settingsIds = ['disabled-providers', 'panel-style', 'show-remaining', 'refresh-interval', 'cycle-interval']
+        this._settingsIds = ['disabled-providers', 'accounts', 'panel-style', 'show-remaining', 'refresh-interval', 'cycle-interval']
             .map(k => this._settings.connect(`changed::${k}`, () => {
                 this._restartTimer();
                 this._redraw();
@@ -168,12 +169,21 @@ class Indicator extends PanelMenu.Button {
         this.refresh(true);
     }
 
+    // Every account to track. Each entry: {id (account id), provider (module),
+    // account, name, label, glyph, color, minInterval}.
     _enabled() {
-        const off = this._settings.get_strv('disabled-providers');
-        return PROVIDERS.filter(p => !off.includes(p.id));
+        const accounts = listAccounts(PROVIDERS, this._settings.get_string('accounts'),
+            this._settings.get_strv('disabled-providers'));
+        return accounts.map(account => {
+            const provider = getProvider(account.provider);
+            return {
+                id: account.id, provider, account, label: account.label,
+                name: provider.name, glyph: provider.glyph, color: provider.color, minInterval: provider.minInterval,
+            };
+        });
     }
 
-    // Enabled providers that are actually set up on this computer.
+    // Enabled accounts that are actually set up on this computer.
     _visible() {
         return this._enabled().filter(p => {
             const r = this._results.get(p.id);
@@ -213,7 +223,7 @@ class Indicator extends PanelMenu.Button {
                 if (!force && last && (now - last) / 1000 < (p.minInterval ?? 0))
                     return;
                 this._lastFetch.set(p.id, now);
-                this._store(p.id, await fetchProvider(p, this._session));
+                this._store(p.id, await fetchProvider(p.provider, this._session, p.account));
             }));
         } finally {
             this._busy = false;
@@ -246,16 +256,18 @@ class Indicator extends PanelMenu.Button {
     // pct = percentage *used*; shown as used or left depending on settings.
     _pctLabel(pct, stale) {
         const shown = pct === null ? null : this._showLeft() ? 100 - pct : pct;
-        return new St.Label({
+        const label = new St.Label({
             text: shown === null ? '–' : `${Math.round(shown)}%`,
             y_align: Clutter.ActorAlign.CENTER,
             style_class: `aiu-panel-pct ${levelClass(pct)}${stale ? ' aiu-stale' : ''}`,
         });
+        label.clutter_text.ellipsize = 0; // never squeeze to "…"
+        return label;
     }
 
     // Logo for a provider: its app icon, or its coloured glyph as a fallback.
     _logo(p, size = null) {
-        const gicon = this._logos.get(p.id);
+        const gicon = this._logos.get(p.provider?.id ?? p.id);
         if (gicon) {
             return new St.Icon({
                 gicon, y_align: Clutter.ActorAlign.CENTER,
@@ -273,6 +285,11 @@ class Indicator extends PanelMenu.Button {
         const res = this._results.get(p.id);
         const item = new St.BoxLayout({style_class: 'aiu-panel-item'});
         item.add_child(this._logo(p));
+        if (p.label) { // tells two accounts of the same tool apart
+            const l = new St.Label({text: p.label, y_align: Clutter.ActorAlign.CENTER, style_class: 'aiu-panel-label'});
+            l.clutter_text.ellipsize = 0; // Pango.EllipsizeMode.NONE: never squeeze to "…"
+            item.add_child(l);
+        }
         item.add_child(this._pctLabel(headline(res), res?.stale));
         return item;
     }
@@ -354,7 +371,10 @@ class Indicator extends PanelMenu.Button {
                 style_class: i > 0 ? 'aiu-header-item aiu-header-gap' : 'aiu-header-item'});
             const hbox = new St.BoxLayout({style_class: 'aiu-header-box', width: MENU_WIDTH});
             hbox.add_child(this._logo(p, 16));
-            hbox.add_child(new St.Label({text: p.name, x_expand: true, y_align: Clutter.ActorAlign.CENTER, style_class: 'aiu-header'}));
+            hbox.add_child(new St.Label({text: p.name, y_align: Clutter.ActorAlign.CENTER, style_class: 'aiu-header'}));
+            if (p.label)
+                hbox.add_child(new St.Label({text: p.label, y_align: Clutter.ActorAlign.CENTER, style_class: 'aiu-account-label'}));
+            hbox.add_child(new St.Widget({x_expand: true}));
             if (res?.plan)
                 hbox.add_child(new St.Label({text: res.plan, y_align: Clutter.ActorAlign.CENTER, style_class: 'aiu-plan'}));
             header.add_child(hbox);
@@ -415,7 +435,7 @@ class Indicator extends PanelMenu.Button {
                 this._notifyState.set(key, t, m.resetsAt);
                 const reset = formatReset(m.resetsAt);
                 this._notify(
-                    `${res.name}: ${m.label} ${Math.round(m.used)}% used`,
+                    `${displayName(res.name, res.label)}: ${m.label} ${Math.round(m.used)}% used`,
                     reset ? `${reset.charAt(0).toUpperCase()}${reset.slice(1)}.` : 'Approaching the limit.',
                     t >= 90);
             }

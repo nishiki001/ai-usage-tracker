@@ -6,6 +6,11 @@
       <summary>Providers turned off by the user</summary>
       <description>Provider ids (claude, antigravity, codex, copilot, gemini-cli, zai, openrouter). Providers that aren't set up on this computer are hidden automatically.</description>
     </key>
+    <key name="accounts" type="s">
+      <default>'[]'</default>
+      <summary>Extra accounts and account labels (JSON)</summary>
+      <description>Array of {id, provider, label, location}. An entry whose id equals its provider id labels that tool's default account; any other entry is an extra account. Edited from Settings.</description>
+    </key>
     <key name="panel-style" type="s">
       <choices>
         <choice value="cycle"/>

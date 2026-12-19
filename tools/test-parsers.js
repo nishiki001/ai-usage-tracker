@@ -2,10 +2,11 @@
 import {groupSharedQuotas, headline, windowLabel, toDate} from '../ai-usage-tracker@nishiki001.github.io/lib/common.js';
 import {parse as claude} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/claude.js';
 import {parse as antigravity, parseAgy} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/antigravity.js';
-import {parse as codex} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/codex.js';
+import {parse as codex, planFromTokens} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/codex.js';
 import {parse as copilot} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/copilot.js';
 import {parse as geminiCli} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/gemini-cli.js';
 import {parse as zai} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/zai.js';
+import {listAccounts, parseAccounts, displayName, expandHome} from '../ai-usage-tracker@nishiki001.github.io/lib/accounts.js';
 import {parseThresholds, thresholdToNotify, windowKey, NotifyState} from '../ai-usage-tracker@nishiki001.github.io/lib/notify.js';
 import {parseCredits, parseKey} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/openrouter.js';
 
@@ -94,6 +95,10 @@ const cx = codex({plan_type: 'plus', rate_limit: {
 }});
 eq('codex', [cx.plan, ...cx.meters.map(m => [m.label, m.used])], ['Plus', ['Session (5h)', 12], ['Weekly', 40]]);
 
+const fakeJwt = claims => `x.${imports.gi.GLib.base64_encode(new TextEncoder().encode(JSON.stringify(claims))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')}.y`;
+eq('codex plan from login token', planFromTokens({id_token: fakeJwt({'https://api.openai.com/auth': {chatgpt_plan_type: 'pro'}})}), 'Pro');
+eq('codex plan missing from token', planFromTokens({id_token: fakeJwt({sub: 'x'})}), undefined);
+
 // --- copilot
 const cp = copilot({copilot_plan: 'individual', quota_reset_date: '2030-02-01', quota_snapshots: {
     premium_interactions: {entitlement: 300, remaining: 240, percent_remaining: 80, unlimited: false},
@@ -116,6 +121,24 @@ eq('zai', [z.plan, ...z.meters.map(m => [m.label, m.used])], ['GLM Coding Pro', 
 eq('openrouter credits', parseCredits({data: {total_credits: 10, total_usage: 2.5}}),
     {key: 'credits', label: 'Credits', used: 25, detail: '$2.50 of $10.00 used · $7.50 left'});
 eq('openrouter key without limit', parseKey({data: {limit: null, usage: 3}}), null);
+
+// --- accounts
+{
+    const P = [{id: 'claude', accounts: {kind: 'folder'}}, {id: 'antigravity', accounts: null}, {id: 'zai', accounts: {kind: 'key'}}];
+    const json = JSON.stringify([
+        {id: 'claude', provider: 'claude', label: 'Main'},
+        {id: 'claude-ab12', provider: 'claude', label: 'Work', location: '~/.claude-work'},
+        {id: 'antigravity-x', provider: 'antigravity', label: 'Second'},   // not supported: ignored
+        {id: 'zai-k1', provider: 'zai', label: 'Team'},
+    ]);
+    eq('accounts: default first, labels, extras; unsupported extras ignored',
+        listAccounts(P, json).map(a => [a.id, a.label, a.isDefault]),
+        [['claude', 'Main', true], ['claude-ab12', 'Work', false], ['antigravity', '', true], ['zai', '', true], ['zai-k1', 'Team', false]]);
+    eq('accounts: disabled tool drops all its accounts', listAccounts(P, json, ['claude']).map(a => a.id), ['antigravity', 'zai', 'zai-k1']);
+    eq('accounts: bad JSON is ignored', parseAccounts('{nope'), []);
+    eq('accounts: display name', [displayName('Claude', ''), displayName('Claude', 'Work')], ['Claude', 'Claude · Work']);
+    eq('accounts: ~ expands', expandHome('~/.claude-work'), `${imports.gi.GLib.get_home_dir()}/.claude-work`);
+}
 
 // --- notifications
 const T = [50, 70, 80, 90];

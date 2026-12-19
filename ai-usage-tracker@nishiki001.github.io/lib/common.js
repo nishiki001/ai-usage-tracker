@@ -178,15 +178,21 @@ export function httpProblem(res, vendor, renewHint) {
     return {status: 'error', meters: [], message: `${vendor} request failed (HTTP ${res.status}).`};
 }
 
-/** Seconds-since-epoch expiry from a JWT, or null. */
-export function jwtExpiry(token) {
+/** The claims (payload) of a JWT, or null. Not verified: only for display. */
+export function jwtClaims(token) {
     try {
-        const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-        const json = JSON.parse(decoder.decode(GLib.base64_decode(payload)));
-        return typeof json.exp === 'number' ? json.exp : null;
+        let payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        payload += '='.repeat((4 - payload.length % 4) % 4);
+        return JSON.parse(decoder.decode(GLib.base64_decode(payload)));
     } catch (_e) {
         return null;
     }
+}
+
+/** Seconds-since-epoch expiry from a JWT, or null. */
+export function jwtExpiry(token) {
+    const exp = jwtClaims(token)?.exp;
+    return typeof exp === 'number' ? exp : null;
 }
 
 export function clampPct(n) {

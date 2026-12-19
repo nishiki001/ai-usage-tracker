@@ -5,7 +5,8 @@
 // (CodexBar, ai-usagebar); not yet verified by this project's author.
 
 import GLib from 'gi://GLib';
-import {HOME, path, readFirstJson, http, httpProblem, clampPct, capitalize, toDate, jwtExpiry, windowLabel} from '../common.js';
+import {expandHome} from '../accounts.js';
+import {HOME, path, readFirstJson, http, httpProblem, clampPct, capitalize, toDate, jwtClaims, jwtExpiry, windowLabel} from '../common.js';
 
 const RENEW = 'Run `codex` in a terminal to renew it.';
 
@@ -41,6 +42,16 @@ export function parse(json) {
     return {plan: capitalize(json?.plan_type), meters};
 }
 
+/** Plan from the login token Codex saved ("plus", "pro", "team", ...), if present. */
+export function planFromTokens(tokens) {
+    for (const t of [tokens?.id_token, tokens?.access_token]) {
+        const auth = t && jwtClaims(t)?.['https://api.openai.com/auth'];
+        if (auth?.chatgpt_plan_type)
+            return capitalize(auth.chatgpt_plan_type);
+    }
+    return undefined;
+}
+
 export default {
     id: 'codex',
     name: 'Codex',
@@ -51,20 +62,23 @@ export default {
     minInterval: 120,
     experimental: true,
     setup: 'Sign in to the Codex CLI (`codex login`) with a ChatGPT plan.',
+    accounts: {kind: 'folder', hint: 'Codex home folder', example: '~/.codex-work',
+        howto: 'Sign in with CODEX_HOME=<folder> codex login'},
 
-    async fetch(session) {
-        const home = GLib.getenv('CODEX_HOME') || path(HOME, '.codex');
+    async fetch(session, account = {}) {
+        const home = expandHome(account.location) || GLib.getenv('CODEX_HOME') || path(HOME, '.codex');
         const [auth] = await readFirstJson([path(home, 'auth.json')]);
         const tok = auth?.tokens;
         if (!tok?.access_token) {
             const message = auth?.OPENAI_API_KEY
                 ? 'Codex is signed in with an API key, which has no plan limits to show.'
-                : 'Codex CLI is not signed in on this computer.';
+                : account.location ? `No Codex login found in ${account.location}.` : 'Codex CLI is not signed in on this computer.';
             return {status: 'unavailable', meters: [], message};
         }
+        const tokenPlan = planFromTokens(tok);
         const exp = jwtExpiry(tok.access_token);
         if (exp && exp * 1000 < Date.now())
-            return {status: 'error', code: 'expired', meters: [], message: `Saved Codex login has expired. ${RENEW}`};
+            return {status: 'error', code: 'expired', plan: tokenPlan, meters: [], message: `Saved Codex login has expired. ${RENEW}`};
 
         const headers = {'Authorization': `Bearer ${tok.access_token}`, 'Accept': 'application/json'};
         if (tok.account_id)
@@ -72,8 +86,10 @@ export default {
         const res = await http(session, 'GET', 'https://chatgpt.com/backend-api/wham/usage', headers);
         const problem = httpProblem(res, 'ChatGPT', RENEW);
         if (problem)
-            return problem;
-        const {plan, meters} = parse(res.json);
+            return {...problem, plan: tokenPlan};
+        const parsed = parse(res.json);
+        const meters = parsed.meters;
+        const plan = parsed.plan || tokenPlan;
         if (!meters.length)
             return {status: 'error', plan, meters, message: 'ChatGPT returned no rate-limit data.'};
         return {status: 'ok', plan, meters};
