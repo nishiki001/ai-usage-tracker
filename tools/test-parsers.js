@@ -27,8 +27,8 @@ eq('identical quotas merge into "All models"',
     groupSharedQuotas([
         {model: 'Neon (High)', family: 'Neon', remaining: 1, resetsAt: new Date(R1)},
         {model: 'Helium (Low)', family: 'Helium', remaining: 1, resetsAt: new Date(R1)},
-    ], NOW).map(m => [m.label, m.used, m.detail]),
-    [['All models', 0, 'Neon, Helium']]);
+    ], NOW).map(m => [m.label, m.used]),
+    [['All models', 0]]);
 eq('diverging quotas split, busiest first',
     groupSharedQuotas([
         {model: 'Neon (High)', family: 'Neon', remaining: 0.4, resetsAt: new Date(R1)},
@@ -83,9 +83,9 @@ const agy = parseAgy({status: 'SUCCESS', command: {data: {groups: [
 eq('agy: groups, 5-hour before weekly, epoch reset dropped', agy.map(m => [m.key, m.label, Math.round(m.used), m.resetsAt?.toISOString() ?? null]), [
     ['gemini-5h', 'Gemini · 5-hour', 60, '2030-01-01T01:00:00.000Z'],
     ['gemini-weekly', 'Gemini · Weekly', 10, '2030-01-01T05:00:00.000Z'],
-    ['3p-5h', 'Claude and GPT · 5-hour', 0, null],
+    ['3p-5h', 'Claude & GPT · 5-hour', 0, null],
 ]);
-eq('agy: model list as detail', agy[0].detail, 'Gemini Neon, Gemini Carbon');
+eq('agy: no model list clutter', agy.every(m => m.detail === undefined), true);
 
 // --- codex
 const cx = codex({plan_type: 'plus', rate_limit: {

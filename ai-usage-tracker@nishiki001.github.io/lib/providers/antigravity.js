@@ -26,9 +26,8 @@ export function parseAgy(json, now = new Date()) {
     const groups = json?.command?.data?.groups ?? [];
     const meters = [];
     groups.forEach((g, gi) => {
-        // "Gemini Models" -> "Gemini", "Claude and GPT models" -> "Claude and GPT"
-        const group = (g.name ?? 'Models').replace(/\s+models?$/i, '').trim() || g.name;
-        const models = (g.description ?? '').replace(/^.*?:\s*/, '').trim() || undefined;
+        // "Gemini Models" -> "Gemini", "Claude and GPT models" -> "Claude & GPT"
+        const group = ((g.name ?? 'Models').replace(/\s+models?$/i, '').trim() || g.name).replace(/ and /g, ' & ');
         for (const b of g.buckets ?? []) {
             if (typeof b.remaining_fraction !== 'number')
                 continue;
@@ -41,7 +40,6 @@ export function parseAgy(json, now = new Date()) {
                 label: `${group} · ${WINDOW_NAMES[b.window] ?? b.name ?? b.window}`,
                 used: clampPct((1 - b.remaining_fraction) * 100),
                 resetsAt: reset,
-                detail: models,
                 _order: gi * 10 + (WINDOW_ORDER[b.window] ?? 5),
             });
         }

@@ -259,7 +259,6 @@ export function groupSharedQuotas(items, now = new Date()) {
             label,
             used: clampPct((1 - g.remaining) * 100),
             resetsAt: g.resetsAt,
-            detail: fams.length > 1 || groups.size === 1 ? fams.join(', ') : undefined,
         };
     });
     meters.sort((a, b) => b.used - a.used || a.label.localeCompare(b.label));

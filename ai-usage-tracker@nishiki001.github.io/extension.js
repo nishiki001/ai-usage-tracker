@@ -18,7 +18,7 @@ import {makeSession, formatReset, headline} from './lib/common.js';
 import {PROVIDERS, fetchProvider} from './lib/registry.js';
 import {NotifyState, thresholdToNotify, windowKey} from './lib/notify.js';
 
-const BAR_WIDTH = 240;
+const MENU_WIDTH = 230; // content width of the dropdown, in pixels
 const FLIP_MS = 170; // each half of the card-flip between tools
 
 // A provider's logo, looked up in this order (no vendor artwork is shipped):
@@ -74,6 +74,12 @@ function levelClass(pct) {
     return 'aiu-level-ok';
 }
 
+// "4h 15m", "6d 23h", "12m" (for the compact menu)
+function shortReset(date) {
+    const r = formatReset(date);
+    return r.startsWith('resets in ') ? r.slice('resets in '.length) : r;
+}
+
 function ago(date) {
     if (!date)
         return 'never';
@@ -85,33 +91,39 @@ function ago(date) {
     return `${Math.floor(s / 3600)}h ago`;
 }
 
+// One limit: "Label      34% · 1h 56m" over a thin bar (+ an optional detail line).
 const MeterItem = GObject.registerClass(
 class MeterItem extends PopupMenu.PopupBaseMenuItem {
     _init(meter, showLeft) {
         super._init({reactive: false, can_focus: false, style_class: 'aiu-meter-item'});
         const shown = showLeft ? 100 - meter.used : meter.used;
-        const box = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, style_class: 'aiu-meter'});
+        const box = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: 'aiu-meter', width: MENU_WIDTH});
 
         const row = new St.BoxLayout({x_expand: true});
-        row.add_child(new St.Label({text: meter.label, x_expand: true, style_class: 'aiu-meter-label'}));
+        const label = new St.Label({text: meter.label, x_expand: true, style_class: 'aiu-meter-label', y_align: Clutter.ActorAlign.CENTER});
+        label.clutter_text.ellipsize = 3; // Pango.EllipsizeMode.END
+        row.add_child(label);
         row.add_child(new St.Label({
-            text: `${Math.round(shown)}% ${showLeft ? 'left' : 'used'}`,
+            text: `${Math.round(shown)}%${showLeft ? ' left' : ''}`,
             style_class: `aiu-meter-pct ${levelClass(meter.used)}`,
+            y_align: Clutter.ActorAlign.CENTER,
         }));
+        const reset = shortReset(meter.resetsAt);
+        if (reset)
+            row.add_child(new St.Label({text: ` · ${reset}`, style_class: 'aiu-meter-reset', y_align: Clutter.ActorAlign.CENTER}));
         box.add_child(row);
 
-        const track = new St.Widget({style_class: 'aiu-bar-track', width: BAR_WIDTH, x_align: Clutter.ActorAlign.START});
+        const track = new St.Widget({style_class: 'aiu-bar-track', width: MENU_WIDTH});
         track.add_child(new St.Widget({
             style_class: `aiu-bar-fill ${levelClass(meter.used)}`,
-            width: Math.max(shown > 0 ? 3 : 0, Math.round(BAR_WIDTH * shown / 100)),
+            width: Math.max(shown > 0 ? 2 : 0, Math.round(MENU_WIDTH * shown / 100)),
         }));
         box.add_child(track);
 
-        const sub = [meter.detail, formatReset(meter.resetsAt)].filter(Boolean).join(' · ');
-        if (sub) {
-            const label = new St.Label({text: sub, style_class: 'aiu-meter-sub'});
-            label.clutter_text.line_wrap = true;
-            box.add_child(label);
+        if (meter.detail) {
+            const detail = new St.Label({text: meter.detail, style_class: 'aiu-meter-sub'});
+            detail.clutter_text.ellipsize = 3;
+            box.add_child(detail);
         }
         this.add_child(box);
     }
@@ -336,24 +348,22 @@ class Indicator extends PanelMenu.Button {
         const visible = this._visible();
 
         visible.forEach((p, i) => {
-            if (i > 0)
-                this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
             const res = this._results.get(p.id);
 
-            const header = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
-            const hbox = new St.BoxLayout({x_expand: true, style_class: 'aiu-header-box'});
+            const header = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false,
+                style_class: i > 0 ? 'aiu-header-item aiu-header-gap' : 'aiu-header-item'});
+            const hbox = new St.BoxLayout({style_class: 'aiu-header-box', width: MENU_WIDTH});
             hbox.add_child(this._logo(p, 16));
             hbox.add_child(new St.Label({text: p.name, x_expand: true, y_align: Clutter.ActorAlign.CENTER, style_class: 'aiu-header'}));
             if (res?.plan)
-                hbox.add_child(new St.Label({text: res.plan, style_class: 'aiu-plan'}));
+                hbox.add_child(new St.Label({text: res.plan, y_align: Clutter.ActorAlign.CENTER, style_class: 'aiu-plan'}));
             header.add_child(hbox);
             this.menu.addMenuItem(header);
 
             for (const m of res.meters)
                 this.menu.addMenuItem(new MeterItem(m, this._showLeft()));
             if (res.message)
-                this._addNote(res.stale ? `Showing last known values. ${res.message}` : res.message);
-            this._addNote(`Updated ${ago(res.fetchedAt)}`, 'aiu-updated');
+                this._addNote(res.stale ? `Last known values. ${res.message}` : res.message);
         });
 
         if (!visible.length) {
@@ -363,17 +373,25 @@ class Indicator extends PanelMenu.Button {
         }
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        const refresh = new PopupMenu.PopupMenuItem('Refresh now');
+        const refresh = new PopupMenu.PopupMenuItem('Refresh', {style_class: 'aiu-action'});
+        const times = visible.map(p => this._results.get(p.id)?.fetchedAt).filter(Boolean);
+        if (times.length) {
+            refresh.add_child(new St.Label({
+                text: `updated ${ago(new Date(Math.min(...times)))}`,
+                x_expand: true, x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.CENTER,
+                style_class: 'aiu-updated',
+            }));
+        }
         refresh.connect('activate', () => this.refresh(true));
         this.menu.addMenuItem(refresh);
-        const prefs = new PopupMenu.PopupMenuItem('Settings');
+        const prefs = new PopupMenu.PopupMenuItem('Settings', {style_class: 'aiu-action'});
         prefs.connect('activate', () => this._ext.openPreferences());
         this.menu.addMenuItem(prefs);
     }
 
     _addNote(text, cls = 'aiu-note') {
-        const item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
-        const label = new St.Label({text, style_class: cls, x_expand: true});
+        const item = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false, style_class: 'aiu-note-item'});
+        const label = new St.Label({text, style_class: cls, width: MENU_WIDTH});
         label.clutter_text.line_wrap = true;
         item.add_child(label);
         this.menu.addMenuItem(item);
