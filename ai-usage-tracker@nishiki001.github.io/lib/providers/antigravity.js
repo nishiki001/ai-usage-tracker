@@ -6,10 +6,18 @@
 // 2. Fallback: the running Antigravity app's local language server (port and
 //    CSRF token from ~/.gemini/antigravity/daemon/hub_*.json). It reports
 //    per-model quota without group names, so shared pools are inferred.
+//
+// Extra accounts: agy keeps its login in the system keyring, or, when the
+// keyring can't be reached, in ~/.gemini/antigravity-cli/antigravity-oauth-token.
+// An extra account is a separate home folder holding that file; agy is run
+// with HOME pointed at it and the keyring out of reach, so it reads that
+// login. agy itself handles the token; the tracker never touches it.
 
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
-import {HOME, path, exists, readJson, listDir, http, runCommandFull, findProgram,
+import {HOME, path, exists, readJson, readFirstJson, listDir, http, runCommandFull, findProgram,
     groupSharedQuotas, clampPct, toDate} from '../common.js';
+import {expandHome} from '../accounts.js';
 
 const DAEMON_DIRS = [
     path(HOME, '.gemini', 'antigravity', 'daemon'),
@@ -49,11 +57,49 @@ export function parseAgy(json, now = new Date()) {
     return meters;
 }
 
-async function viaCli() {
+const LOGIN_FILES = ['antigravity-oauth-token', 'antigravity-oauth-token-unified'];
+const loginFiles = home => LOGIN_FILES.map(f => path(home, '.gemini', 'antigravity-cli', f));
+
+/** Plan name some agy versions save with the login ("Google AI Ultra"), if any. */
+export function planFromLogin(login) {
+    const tier = String(login?.user_tier || login?.tier_display_name || '').trim();
+    return tier || undefined;
+}
+
+// A folder whose only content is an `xdg-open` that does nothing: put first
+// on PATH, it stops agy opening a browser if an account needs signing in.
+function noBrowserDir() {
+    const dir = path(GLib.get_user_cache_dir(), 'ai-usage-tracker', 'no-browser');
+    const link = path(dir, 'xdg-open');
+    const truth = GLib.find_program_in_path('true');
+    if (truth && !GLib.file_test(link, GLib.FileTest.EXISTS)) {
+        try {
+            GLib.mkdir_with_parents(dir, 0o700);
+            Gio.File.new_for_path(link).make_symbolic_link(truth, null);
+        } catch (_e) {
+            // without it agy may open a browser tab; still works
+        }
+    }
+    return dir;
+}
+
+async function viaCli(home = null) {
     const agy = findProgram('agy');
     if (!agy)
         return null;
-    const {ok, out} = await runCommandFull([agy, 'usage', '--json'], 45);
+    let argv = [agy, 'usage', '--json'];
+    let env = null;
+    if (home) {
+        // This account's own home, the keyring unreachable, its own
+        // embedded server (the shared one runs as the main account).
+        argv = [agy, '-p', '/usage', '--output-format', 'json', '--no-server', '--log-file', '/dev/null'];
+        env = {
+            HOME: home,
+            DBUS_SESSION_BUS_ADDRESS: 'disabled:',
+            PATH: `${noBrowserDir()}:${GLib.getenv('PATH') ?? '/usr/bin:/bin'}`,
+        };
+    }
+    const {ok, out} = await runCommandFull(argv, 45, env);
     // The JSON may be preceded by log lines; take from the first "{".
     let json = null;
     try {
@@ -62,7 +108,7 @@ async function viaCli() {
         // not JSON: an error message
     }
     if (!json) {
-        if (/sign in|log ?in|not (signed|logged) in|unauthenticated/i.test(out)) {
+        if (/sign in|log ?in|not (signed|logged) in|unauthenticated|authenticat/i.test(out)) {
             return {status: 'error', code: 'expired', meters: [],
                 message: 'The Antigravity CLI is not signed in. Run `agy` once in a terminal to sign in.'};
         }
@@ -70,8 +116,14 @@ async function viaCli() {
         return {status: 'error', meters: [],
             message: `The Antigravity CLI (agy) could not read usage${first ? `: ${first.replace(/^Error:\s*/, '')}` : ok ? '.' : ' (it failed or timed out).'}`};
     }
-    if (json.status && json.status !== 'SUCCESS')
-        return {status: 'error', meters: [], message: `Antigravity CLI: ${json.response || json.status}`};
+    if (json.status && json.status !== 'SUCCESS') {
+        const why = json.error || json.response || json.status;
+        if (/authenticat|sign.?in|log.?in/i.test(why)) {
+            return {status: 'error', code: 'expired', meters: [],
+                message: 'Google wants this Antigravity account signed in again.'};
+        }
+        return {status: 'error', meters: [], message: `Antigravity CLI: ${why}`};
+    }
     const meters = parseAgy(json);
     if (!meters.length)
         return {status: 'error', meters, message: 'The Antigravity CLI reported no quota groups.'};
@@ -168,14 +220,27 @@ export default {
     apps: {ids: ['antigravity.desktop', 'antigravity-app.desktop', 'google-antigravity.desktop'], name: /^(Google )?Antigravity$/},
     minInterval: 120,
     setup: 'Install the Antigravity CLI (`agy`) and sign in, or open the Antigravity app.',
-    // One account only: agy and the app keep their login in the system keyring.
-    accounts: null,
+    accounts: {kind: 'folder', hint: 'Home folder for this account', example: '~/.agy-work',
+        howto: 'Sign in with HOME=<folder> DBUS_SESSION_BUS_ADDRESS=disabled: agy login'},
 
-    async fetch(session) {
-        const [cli, app] = await Promise.all([viaCli(), viaApp(session)]);
+    async fetch(session, account = {}) {
+        if (account.location) {
+            const home = expandHome(account.location);
+            const [login] = await readFirstJson(loginFiles(home));
+            if (!login) {
+                return {status: 'unavailable', meters: [],
+                    message: `No Antigravity login found in ${account.location}.`};
+            }
+            const cli = await viaCli(home);
+            if (!cli)
+                return {status: 'error', meters: [], message: 'Extra Antigravity accounts need the Antigravity CLI (`agy`).'};
+            return {...cli, plan: planFromLogin(login)};
+        }
+        const [[login], cli, app] = await Promise.all([
+            readFirstJson(loginFiles(HOME)).catch(() => [null]), viaCli(), viaApp(session)]);
         // The CLI has the better data (official groups, 5-hour and weekly);
-        // the app, when running, still knows the plan name.
-        const plan = app?.plan;
+        // the plan comes from the running app or, in newer agy, the login.
+        const plan = app?.plan || planFromLogin(login);
         if (cli?.status === 'ok')
             return {...cli, plan};
         if (app?.status === 'ok')

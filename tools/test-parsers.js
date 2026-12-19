@@ -6,6 +6,8 @@ import {parse as codex, planFromTokens} from '../ai-usage-tracker@nishiki001.git
 import {parse as copilot} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/copilot.js';
 import {parse as geminiCli} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/gemini-cli.js';
 import {parse as zai} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/zai.js';
+import {parse as muse} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/muse.js';
+import {planFromLogin} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/antigravity.js';
 import {listAccounts, parseAccounts, displayName, expandHome} from '../ai-usage-tracker@nishiki001.github.io/lib/accounts.js';
 import {parseThresholds, thresholdToNotify, windowKey, NotifyState} from '../ai-usage-tracker@nishiki001.github.io/lib/notify.js';
 import {parseCredits, parseKey} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/openrouter.js';
@@ -121,6 +123,17 @@ eq('zai', [z.plan, ...z.meters.map(m => [m.label, m.used])], ['GLM Coding Pro', 
 eq('openrouter credits', parseCredits({data: {total_credits: 10, total_usage: 2.5}}),
     {key: 'credits', label: 'Credits', used: 25, detail: '$2.50 of $10.00 used · $7.50 left'});
 eq('openrouter key without limit', parseKey({data: {limit: null, usage: 3}}), null);
+
+// --- muse
+{
+    const r = muse({is_subs_active: true, subs_tier_name: 'Muse Pro', subs_usage: {
+        window: {used_percent: 12.5, window_duration_mins: 300, resets_at: 1798000000},
+        weekly: {used_percent: 40, resets_at: '2026-12-27T00:00:00Z'}}});
+    eq('muse: plan and windows', [r.plan, r.meters.map(m => [m.label, m.used])], ['Muse Pro', [['Session (5h)', 12.5], ['Weekly', 40]]]);
+    eq('muse: epoch-seconds reset', r.meters[0].resetsAt.getTime(), 1798000000000);
+    eq('muse: pay as you go', [muse({is_subs_active: false, subs_tier_name: null}).payg, muse({is_subs_active: false}).meters.length], [true, 0]);
+}
+eq('agy plan from login', [planFromLogin({user_tier: 'Google AI Ultra'}), planFromLogin({token: {}})], ['Google AI Ultra', undefined]);
 
 // --- accounts
 {

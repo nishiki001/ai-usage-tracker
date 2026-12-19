@@ -10,8 +10,9 @@ import copilot from './providers/copilot.js';
 import geminiCli from './providers/gemini-cli.js';
 import zai from './providers/zai.js';
 import openrouter from './providers/openrouter.js';
+import muse from './providers/muse.js';
 
-export const PROVIDERS = [claude, antigravity, codex, copilot, geminiCli, zai, openrouter];
+export const PROVIDERS = [claude, antigravity, codex, copilot, geminiCli, muse, zai, openrouter];
 
 export function getProvider(id) {
     return PROVIDERS.find(p => p.id === id);

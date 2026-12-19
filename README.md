@@ -4,7 +4,7 @@
 
 A GNOME Shell extension that shows how much of your AI subscription limits you've
 used, right in the top bar, for **Claude, Antigravity, Codex, GitHub Copilot,
-Gemini CLI, Z.AI and OpenRouter**.
+Gemini CLI, Muse, Z.AI and OpenRouter**.
 
 ```
 [Claude logo] 34%   →  flips to  →  [Antigravity logo] 1%   →  …
@@ -51,6 +51,7 @@ tools saved on your computer and hides any tool you don't have. It only ever
 | ⬢ **GitHub Copilot** | Premium requests, chat, completions (monthly) | `gh auth token` or `~/.config/github-copilot/` | Works |
 | ◎ **Codex** (ChatGPT plan) | 5-hour and weekly windows | `~/.codex/auth.json` | Experimental |
 | ◆ **Gemini CLI** | Per-model daily quota | `~/.gemini/oauth_creds.json` | Experimental |
+| M **Muse** (Meta's Muse Spark CLI) | 5-hour session and weekly windows | `~/.config/muse/auth.json` (`muse login`) | Experimental |
 | Z **Z.AI** (GLM Coding Plan) | Prompt and tool quotas | API key (Settings) | Experimental |
 | ⇄ **OpenRouter** | Credits used / left | API key (Settings) | Experimental |
 
@@ -79,7 +80,12 @@ tag in the menu.
 | Gemini CLI | the folder with its `oauth_creds.json` | `HOME=~/gemini-work gemini` (folder `~/gemini-work/.gemini`) |
 | Copilot | a GitHub username | `gh auth login` (the GitHub CLI keeps several logins) |
 | Z.AI, OpenRouter | another API key | paste it in Settings |
-| Antigravity | one account only | its login lives in the system keyring |
+| Antigravity | its own home folder, e.g. `~/.agy-work` | `HOME=~/.agy-work DBUS_SESSION_BUS_ADDRESS=disabled: agy login` |
+| Muse | the folder with its `auth.json` | `MUSE_AUTH_PATH=~/.config/muse-work/auth.json muse login` |
+
+For an extra Antigravity account, `agy` is run with HOME pointed at that
+folder and the keyring out of reach, so it signs in and reads usage as that
+account (the same approach Omarchy uses).
 
 Plan names are shown per account (Pro, Max, Google AI Pro, Plus, ...). Codex
 reads the plan from its usage data, or from the login token Codex saved.

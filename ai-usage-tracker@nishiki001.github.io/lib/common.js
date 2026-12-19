@@ -95,11 +95,17 @@ export async function listDir(dirPath) {
  * out is its combined stdout+stderr, trimmed. Missing programs and runs
  * longer than timeoutSec (which are killed) give {ok: false, out: ''}.
  */
-export async function runCommandFull(argv, timeoutSec = 30) {
+export async function runCommandFull(argv, timeoutSec = 30, env = null) {
     let proc;
     try {
-        proc = Gio.Subprocess.new(argv,
-            Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE);
+        // stdin is an empty pipe, so a command that would wait for typed
+        // input (e.g. a sign-in prompt) reads end-of-file instead.
+        const launcher = new Gio.SubprocessLauncher({
+            flags: Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE,
+        });
+        for (const [k, v] of Object.entries(env ?? {}))
+            launcher.setenv(k, v, true);
+        proc = launcher.spawnv(argv);
     } catch (_e) {
         return {ok: false, out: ''};
     }
@@ -121,8 +127,8 @@ export async function runCommandFull(argv, timeoutSec = 30) {
 }
 
 /** Run a command and return trimmed output, or null if it didn't succeed. */
-export async function runCommand(argv, timeoutSec = 30) {
-    const {ok, out} = await runCommandFull(argv, timeoutSec);
+export async function runCommand(argv, timeoutSec = 30, env = null) {
+    const {ok, out} = await runCommandFull(argv, timeoutSec, env);
     return ok ? out : null;
 }
 
