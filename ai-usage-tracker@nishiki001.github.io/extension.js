@@ -2,6 +2,7 @@
 // (Claude, Antigravity, Codex, Copilot, Gemini CLI, Z.AI, OpenRouter).
 
 import GObject from 'gi://GObject';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
@@ -10,9 +11,11 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
 import {makeSession, formatReset, headline} from './lib/common.js';
 import {PROVIDERS, fetchProvider} from './lib/registry.js';
+import {NotifyState, thresholdToNotify, windowKey} from './lib/notify.js';
 
 const BAR_WIDTH = 240;
 
@@ -39,14 +42,15 @@ function ago(date) {
 
 const MeterItem = GObject.registerClass(
 class MeterItem extends PopupMenu.PopupBaseMenuItem {
-    _init(meter) {
+    _init(meter, showLeft) {
         super._init({reactive: false, can_focus: false, style_class: 'aiu-meter-item'});
+        const shown = showLeft ? 100 - meter.used : meter.used;
         const box = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, style_class: 'aiu-meter'});
 
         const row = new St.BoxLayout({x_expand: true});
         row.add_child(new St.Label({text: meter.label, x_expand: true, style_class: 'aiu-meter-label'}));
         row.add_child(new St.Label({
-            text: `${Math.round(meter.used)}%`,
+            text: `${Math.round(shown)}% ${showLeft ? 'left' : 'used'}`,
             style_class: `aiu-meter-pct ${levelClass(meter.used)}`,
         }));
         box.add_child(row);
@@ -54,7 +58,7 @@ class MeterItem extends PopupMenu.PopupBaseMenuItem {
         const track = new St.Widget({style_class: 'aiu-bar-track', width: BAR_WIDTH, x_align: Clutter.ActorAlign.START});
         track.add_child(new St.Widget({
             style_class: `aiu-bar-fill ${levelClass(meter.used)}`,
-            width: Math.max(meter.used > 0 ? 3 : 0, Math.round(BAR_WIDTH * meter.used / 100)),
+            width: Math.max(shown > 0 ? 3 : 0, Math.round(BAR_WIDTH * shown / 100)),
         }));
         box.add_child(track);
 
@@ -79,6 +83,8 @@ class Indicator extends PanelMenu.Button {
         this._lastFetch = new Map(); // id -> ms timestamp of last attempt
         this._notified = new Set();  // "provider:meter:resetsAt" already alerted
         this._busy = false;
+        this._notifyState = new NotifyState();
+        this._gicon = Gio.icon_new_for_string(`${ext.path}/icons/ai-usage-symbolic.svg`);
 
         this._panelBox = new St.BoxLayout({style_class: 'panel-status-menu-box aiu-panel'});
         this.add_child(this._panelBox);
@@ -90,7 +96,7 @@ class Indicator extends PanelMenu.Button {
             }
         });
 
-        this._settingsIds = ['disabled-providers', 'panel-style', 'refresh-interval']
+        this._settingsIds = ['disabled-providers', 'panel-style', 'show-remaining', 'refresh-interval']
             .map(k => this._settings.connect(`changed::${k}`, () => {
                 this._restartTimer();
                 this._redraw();
@@ -167,36 +173,43 @@ class Indicator extends PanelMenu.Button {
         this._rebuildMenu();
     }
 
-    _panelItem(glyph, color, pct, stale) {
-        const item = new St.BoxLayout({style_class: 'aiu-panel-item'});
-        item.add_child(new St.Label({
-            text: glyph, y_align: Clutter.ActorAlign.CENTER,
-            style_class: 'aiu-glyph', style: color ? `color: ${color};` : null,
-        }));
-        item.add_child(new St.Label({
-            text: pct === null ? '–' : `${Math.round(pct)}%`,
+    _showLeft() {
+        return this._settings.get_boolean('show-remaining');
+    }
+
+    // pct = percentage *used*; shown as used or left depending on settings.
+    _pctLabel(pct, stale) {
+        const shown = pct === null ? null : this._showLeft() ? 100 - pct : pct;
+        return new St.Label({
+            text: shown === null ? '–' : `${Math.round(shown)}%`,
             y_align: Clutter.ActorAlign.CENTER,
             style_class: `aiu-panel-pct ${levelClass(pct)}${stale ? ' aiu-stale' : ''}`,
-        }));
-        return item;
+        });
     }
 
     _renderPanel() {
         this._panelBox.destroy_all_children();
         const visible = this._visible();
-        if (!visible.length) {
-            this._panelBox.add_child(new St.Label({text: 'AI', y_align: Clutter.ActorAlign.CENTER}));
+
+        if (this._settings.get_string('panel-style') === 'each' && visible.length) {
+            for (const p of visible) {
+                const res = this._results.get(p.id);
+                const item = new St.BoxLayout({style_class: 'aiu-panel-item'});
+                item.add_child(new St.Label({
+                    text: p.glyph, y_align: Clutter.ActorAlign.CENTER,
+                    style_class: 'aiu-glyph', style: `color: ${p.color};`,
+                }));
+                item.add_child(this._pctLabel(headline(res), res?.stale));
+                this._panelBox.add_child(item);
+            }
             return;
         }
-        if (this._settings.get_string('panel-style') === 'max') {
-            const pcts = visible.map(p => headline(this._results.get(p.id))).filter(v => v !== null);
-            this._panelBox.add_child(this._panelItem('AI', null, pcts.length ? Math.max(...pcts) : null, false));
-            return;
-        }
-        for (const p of visible) {
-            const res = this._results.get(p.id);
-            this._panelBox.add_child(this._panelItem(p.glyph, p.color, headline(res), res?.stale));
-        }
+
+        // Single item: icon + the limit closest to running out, across all tools.
+        this._panelBox.add_child(new St.Icon({gicon: this._gicon, style_class: 'system-status-icon aiu-icon'}));
+        const pcts = visible.map(p => headline(this._results.get(p.id))).filter(v => v !== null);
+        if (visible.length)
+            this._panelBox.add_child(this._pctLabel(pcts.length ? Math.max(...pcts) : null, false));
     }
 
     _rebuildMenu() {
@@ -217,7 +230,7 @@ class Indicator extends PanelMenu.Button {
             this.menu.addMenuItem(header);
 
             for (const m of res.meters)
-                this.menu.addMenuItem(new MeterItem(m));
+                this.menu.addMenuItem(new MeterItem(m, this._showLeft()));
             if (res.message)
                 this._addNote(res.stale ? `Showing last known values. ${res.message}` : res.message);
             this._addNote(`Updated ${ago(res.fetchedAt)}`, 'aiu-updated');
@@ -247,24 +260,42 @@ class Indicator extends PanelMenu.Button {
     }
 
     _maybeNotify() {
-        const threshold = this._settings.get_int('notify-threshold');
-        if (threshold <= 0)
+        const thresholds = [...this._settings.get_value('notify-thresholds').deepUnpack()]
+            .filter(t => t >= 1 && t <= 100).sort((a, b) => a - b);
+        if (!thresholds.length)
             return;
         for (const [id, res] of this._results) {
             if (res.status !== 'ok' || res.stale)
                 continue;
             for (const m of res.meters) {
-                if (m.informational || m.used < threshold)
+                if (m.informational)
                     continue;
-                const key = `${id}:${m.key}:${m.resetsAt?.toISOString() ?? ''}`;
-                if (this._notified.has(key))
+                const key = windowKey(id, m);
+                const t = thresholdToNotify(m.used, thresholds, this._notifyState.get(key));
+                if (t === null)
                     continue;
-                this._notified.add(key);
+                this._notifyState.set(key, t, m.resetsAt);
                 const reset = formatReset(m.resetsAt);
-                Main.notify(`${res.name}: ${m.label} at ${Math.round(m.used)}%`,
-                    reset ? `Limit ${reset}.` : 'Approaching the limit.');
+                this._notify(
+                    `${res.name}: ${m.label} ${Math.round(m.used)}% used`,
+                    `${Math.round(100 - m.used)}% left${reset ? `, ${reset}` : ''}.`,
+                    t >= 90);
             }
         }
+    }
+
+    _notify(title, body, urgent) {
+        if (!this._source) {
+            this._source = new MessageTray.Source({title: 'AI Usage Tracker', icon: this._gicon});
+            this._source.connect('destroy', () => {
+                this._source = null;
+            });
+            Main.messageTray.add(this._source);
+        }
+        const n = new MessageTray.Notification({source: this._source, title, body, gicon: this._gicon});
+        if (urgent)
+            n.urgency = MessageTray.Urgency.HIGH;
+        this._source.addNotification(n);
     }
 
     destroy() {
@@ -278,6 +309,8 @@ class Indicator extends PanelMenu.Button {
         this._settingsIds = [];
         this._session?.abort();
         this._session = null;
+        this._source?.destroy();
+        this._source = null;
         super.destroy();
     }
 });

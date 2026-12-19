@@ -1,4 +1,5 @@
-.aiu-panel { spacing: 10px; }
+.aiu-panel { spacing: 6px; }
+.aiu-icon { margin-right: 0; }
 .aiu-panel-item { spacing: 3px; }
 .aiu-glyph { font-weight: bold; }
 .aiu-panel-pct { font-feature-settings: "tnum"; }

@@ -8,11 +8,16 @@
     </key>
     <key name="panel-style" type="s">
       <choices>
+        <choice value="single"/>
         <choice value="each"/>
-        <choice value="max"/>
       </choices>
-      <default>"each"</default>
-      <summary>Top bar: one number per provider ("each"), or just the highest ("max")</summary>
+      <default>"single"</default>
+      <summary>Top bar: one icon and number ("single"), or one number per provider ("each")</summary>
+      <description>"single" shows the limit closest to running out, across all providers.</description>
+    </key>
+    <key name="show-remaining" type="b">
+      <default>true</default>
+      <summary>Show percentages as usage left (true) or usage used (false)</summary>
     </key>
     <key name="refresh-interval" type="i">
       <range min="30" max="3600"/>
@@ -20,10 +25,10 @@
       <summary>Refresh interval in seconds</summary>
       <description>Online providers also have their own minimum interval (2–5 minutes).</description>
     </key>
-    <key name="notify-threshold" type="i">
-      <range min="0" max="100"/>
-      <default>90</default>
-      <summary>Notify when a limit reaches this percentage (0 = off)</summary>
+    <key name="notify-thresholds" type="ai">
+      <default>[50, 70, 80, 90]</default>
+      <summary>Notify when a limit's usage reaches each of these percentages (empty = off)</summary>
+      <description>Each step notifies once per limit window (5-hour, weekly, ...).</description>
     </key>
   </schema>
 </schemalist>

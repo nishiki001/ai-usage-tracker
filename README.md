@@ -7,11 +7,21 @@ used, right in the top bar, for **Claude, Antigravity, Codex, GitHub Copilot,
 Gemini CLI, Z.AI and OpenRouter**.
 
 ```
-✳ 34%  ✦ 12%  ⬢ 95%     <- one number per tool: its most-used limit (yellow ≥70%, red ≥90%)
+⏲ 66%      <- one icon in the corner: usage left on the limit closest to running out
 ```
 
-Click it for the details: every limit as a bar with a "resets in …" countdown.
-You get a desktop notification when a limit reaches 90% (configurable).
+Click it for a dropdown with every limit of every tool as a bar, with a
+"resets in …" countdown. The number turns yellow when a limit is 70% used and
+red at 90%.
+
+**Alerts:** you get a notification when any limit (5-hour, weekly, per-model,
+…) reaches **50, 70, 80 and 90%** used. Each step fires once per limit window,
+and if usage jumps past several steps at once you get a single alert. It
+remembers what it already told you, so logging in again doesn't repeat alerts.
+The steps are configurable.
+
+**Settings** also let you show one number per tool instead
+(`✳ 66%  ✦ 88%  ⬢ 5%`), or show usage used instead of usage left.
 
 It needs **no setup** for tools you already use: it reads the logins those
 tools saved on your computer and hides any tool you don't have. It only ever
@@ -36,7 +46,7 @@ account yet. Reports (working or not) are very welcome.
 **About quota groups (Antigravity, Gemini CLI):** these services report a quota
 for every model but don't say which models share one. Models in the same pool
 always report identical numbers, so the tracker merges identical ones into a
-single bar ("All models", or e.g. "Gemini Neon + Gemini Helium"). If they ever
+single bar (e.g. "Gemini models" and "Claude models" in Antigravity). If they ever
 diverge, they're shown separately.
 
 ## Install
@@ -84,6 +94,8 @@ ai-usage-tracker@nishiki001.github.io/
   lib/common.js       HTTP, files, quota grouping, formatting (plain GJS)
   lib/secrets.js      API key storage
   lib/registry.js     list of providers
+  lib/notify.js       stepped alert logic and remembered state
+  icons/              top-bar icon
   lib/providers/*.js  one file per tool
 tools/
   cli.js              live fetch from every provider, printed to the terminal

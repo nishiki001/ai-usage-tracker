@@ -6,6 +6,7 @@ import {parse as codex} from '../ai-usage-tracker@nishiki001.github.io/lib/provi
 import {parse as copilot} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/copilot.js';
 import {parse as geminiCli} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/gemini-cli.js';
 import {parse as zai} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/zai.js';
+import {parseThresholds, thresholdToNotify, windowKey, NotifyState} from '../ai-usage-tracker@nishiki001.github.io/lib/notify.js';
 import {parseCredits, parseKey} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/openrouter.js';
 
 let failed = 0;
@@ -36,6 +37,13 @@ eq('diverging quotas split, busiest first',
         {model: 'Opus (Low)', family: 'Opus', remaining: 0.9, resetsAt: new Date(R2)},
     ], NOW).map(m => [m.label, Math.round(m.used)]),
     [['Neon + Helium', 60], ['Opus', 10]]);
+eq('pool named after its main family word', groupSharedQuotas([
+        {model: 'a', family: 'Gemini Neon', remaining: 0.99, resetsAt: new Date(R1)},
+        {model: 'b', family: 'Gemini Carbon', remaining: 0.99, resetsAt: new Date(R1)},
+        {model: 'c', family: 'Orchestrator', remaining: 0.99, resetsAt: new Date(R1)},
+        {model: 'd', family: 'Claude Opus 5.5', remaining: 1, resetsAt: new Date(R2)},
+        {model: 'e', family: 'Claude Sonnet 5.5', remaining: 1, resetsAt: new Date(R2)},
+    ], NOW).map(m => m.label), ['Gemini models', 'Claude models']);
 
 // --- claude
 const c = claude({
@@ -60,7 +68,7 @@ const ag = antigravity({userStatus: {
 }}, NOW);
 eq('ag plan', ag.plan, 'Google AI Pro');
 eq('ag: shared pool merged, other-tier model hidden', ag.meters.map(m => [m.label, m.used, m.resetsAt?.toISOString() ?? null]),
-    [['Gemini Neon + Gemini Helium', 75, '2030-01-01T01:00:00.000Z'], ['Claude Opus 5.5', 0, null]]);
+    [['Gemini models', 75, '2030-01-01T01:00:00.000Z'], ['Claude Opus 5.5', 0, null]]);
 
 // --- codex
 const cx = codex({plan_type: 'plus', rate_limit: {
@@ -91,6 +99,28 @@ eq('zai', [z.plan, ...z.meters.map(m => [m.label, m.used])], ['GLM Coding Pro', 
 eq('openrouter credits', parseCredits({data: {total_credits: 10, total_usage: 2.5}}),
     {key: 'credits', label: 'Credits', used: 25, detail: '$2.50 of $10.00 used · $7.50 left'});
 eq('openrouter key without limit', parseKey({data: {limit: null, usage: 3}}), null);
+
+// --- notifications
+const T = [50, 70, 80, 90];
+eq('parseThresholds', parseThresholds(' 90, 50;70 80 80 0 150'), T);
+eq('below first step', thresholdToNotify(49, T, 0), null);
+eq('first step', thresholdToNotify(55, T, 0), 50);
+eq('jump past several steps gives one alert', thresholdToNotify(85, T, 0), 80);
+eq('no repeat for same step', thresholdToNotify(75, T, 70), null);
+eq('next step after earlier one', thresholdToNotify(91, T, 70), 90);
+eq('new window means new key',
+    windowKey('claude', {key: 'five_hour', resetsAt: new Date(R1)}) !== windowKey('claude', {key: 'five_hour', resetsAt: new Date(R2)}), true);
+{
+    const f = `${imports.gi.GLib.get_tmp_dir()}/aiu-test-${Date.now()}.json`;
+    const future = new Date(Date.now() + 3600e3), past = new Date(Date.now() - 1000);
+    const st = new NotifyState(f);
+    st.set('a', 70, future);
+    st.set('old', 90, past);
+    const st2 = new NotifyState(f);
+    eq('alert state persists across restarts', st2.get('a'), 70);
+    eq('expired windows are pruned', st2.get('old'), 0);
+    imports.gi.GLib.unlink(f);
+}
 
 if (failed) {
     print(`\n${failed} failed`);

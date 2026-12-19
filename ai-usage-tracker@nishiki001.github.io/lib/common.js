@@ -210,10 +210,10 @@ export function groupSharedQuotas(items, now = new Date()) {
         let label;
         if (groups.size === 1 || fams.length === allFamilies.size)
             label = 'All models';
-        else if (fams.length <= 2)
-            label = fams.join(' + ');
+        else if (fams.length === 1)
+            label = fams[0];
         else
-            label = `${fams.slice(0, 2).join(', ')} +${fams.length - 2} more`;
+            label = poolName(fams);
         return {
             key: `pool:${fams.join(',')}`,
             label,
@@ -224,6 +224,19 @@ export function groupSharedQuotas(items, now = new Date()) {
     });
     meters.sort((a, b) => b.used - a.used || a.label.localeCompare(b.label));
     return meters;
+}
+
+// ["Gemini Neon", "Gemini Helium", "Orchestrator"] -> "Gemini models"
+function poolName(families) {
+    const counts = new Map();
+    for (const f of families) {
+        const w = f.split(/\s+/)[0];
+        counts.set(w, (counts.get(w) ?? 0) + 1);
+    }
+    const [word, n] = [...counts].sort((a, b) => b[1] - a[1])[0];
+    if (n * 2 > families.length)
+        return `${word} models`;
+    return families.length <= 2 ? families.join(' + ') : `${families.slice(0, 2).join(', ')} +${families.length - 2} more`;
 }
 
 export function formatReset(date, now = new Date()) {

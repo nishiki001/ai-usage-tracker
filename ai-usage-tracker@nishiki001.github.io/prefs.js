@@ -1,11 +1,13 @@
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {PROVIDERS} from './lib/registry.js';
 import {getSecret, setSecret, storageKind} from './lib/secrets.js';
+import {parseThresholds} from './lib/notify.js';
 
 export default class AiUsageTrackerPrefs extends ExtensionPreferences {
     fillPreferencesWindow(window) {
@@ -60,14 +62,22 @@ export default class AiUsageTrackerPrefs extends ExtensionPreferences {
         // --- Behaviour -------------------------------------------------------
         const behaviour = new Adw.PreferencesGroup({title: 'Behaviour'});
 
-        const styles = ['each', 'max'];
+        const styles = ['single', 'each'];
         const style = new Adw.ComboRow({
             title: 'Top bar shows',
-            model: Gtk.StringList.new(['One number per provider', 'Only the highest number']),
+            subtitle: 'The single number is the limit closest to running out',
+            model: Gtk.StringList.new(['One icon and number', 'One number per tool']),
             selected: Math.max(0, styles.indexOf(settings.get_string('panel-style'))),
         });
         style.connect('notify::selected', () => settings.set_string('panel-style', styles[style.selected]));
         behaviour.add(style);
+
+        const remaining = new Adw.SwitchRow({
+            title: 'Show usage left',
+            subtitle: 'Off shows how much is used instead',
+        });
+        settings.bind('show-remaining', remaining, 'active', Gio.SettingsBindFlags.DEFAULT);
+        behaviour.add(remaining);
 
         const interval = new Adw.SpinRow({
             title: 'Refresh every (seconds)',
@@ -77,12 +87,16 @@ export default class AiUsageTrackerPrefs extends ExtensionPreferences {
         settings.bind('refresh-interval', interval, 'value', Gio.SettingsBindFlags.DEFAULT);
         behaviour.add(interval);
 
-        const notify = new Adw.SpinRow({
-            title: 'Notify at (% used)',
-            subtitle: 'Desktop notification when a limit reaches this level. 0 turns it off.',
-            adjustment: new Gtk.Adjustment({lower: 0, upper: 100, step_increment: 5, page_increment: 10}),
+        const current = () => [...settings.get_value('notify-thresholds').deepUnpack()].join(', ');
+        const notify = new Adw.EntryRow({
+            title: 'Notify at (% used, e.g. 50, 70, 80, 90; empty turns alerts off)',
+            text: current(),
+            show_apply_button: true,
         });
-        settings.bind('notify-threshold', notify, 'value', Gio.SettingsBindFlags.DEFAULT);
+        notify.connect('apply', () => {
+            settings.set_value('notify-thresholds', new GLib.Variant('ai', parseThresholds(notify.text)));
+            notify.text = current();
+        });
         behaviour.add(notify);
         page.add(behaviour);
 
