@@ -5,6 +5,7 @@
 // AI Pro / Ultra accounts in June 2026; Standard, Enterprise and Workspace
 // accounts still work. Antigravity users should use the Antigravity provider.
 
+import GLib from 'gi://GLib';
 import {expandHome} from '../accounts.js';
 import {HOME, path, readFirstJson, http, httpProblem, groupSharedQuotas, toDate, capitalize} from '../common.js';
 
@@ -30,6 +31,7 @@ export default {
     minInterval: 120,
     experimental: true,
     setup: 'Sign in to the Gemini CLI (`gemini`) with a Google account it supports.',
+    cli: {cmd: 'gemini', env: dir => ({HOME: GLib.path_get_dirname(dir)})},
     accounts: {kind: 'folder', hint: 'Folder containing oauth_creds.json', example: '~/.gemini-work/.gemini',
         howto: 'Sign in with HOME=<parent folder> gemini'},
 

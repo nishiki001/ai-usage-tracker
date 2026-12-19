@@ -51,6 +51,7 @@ export default {
     icons: ['github-copilot', 'copilot-github'],
     minInterval: 300,
     setup: 'Sign in with the GitHub CLI (`gh auth login`) or a Copilot editor plugin, on an account with Copilot.',
+    cli: {cmd: 'copilot'},
     accounts: {kind: 'username', hint: 'GitHub username', example: 'octocat',
         howto: 'Add the login with gh auth login (gh keeps several)'},
 

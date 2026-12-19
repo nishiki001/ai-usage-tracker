@@ -32,13 +32,14 @@ export function parse(json) {
     if (w && w.used_percent !== null && w.used_percent !== undefined) {
         const mins = Number(w.window_duration_mins) || 0;
         const span = mins >= 60 && mins % 60 === 0 ? `${mins / 60}h` : mins > 0 ? `${mins}m` : '';
-        meters.push({key: 'session', label: span ? `Session (${span})` : 'Session',
-            used: clampPct(Number(w.used_percent)), resetsAt: resetDate(w.resets_at)});
+        meters.push({key: 'session', label: span && span !== '5h' ? `Session (${span})` : 'Session',
+            used: clampPct(Number(w.used_percent)), resetsAt: resetDate(w.resets_at),
+            windowMs: mins > 0 ? mins * 60e3 : undefined});
     }
     const wk = usage?.weekly;
     if (wk && wk.used_percent !== null && wk.used_percent !== undefined) {
         meters.push({key: 'weekly', label: 'Weekly',
-            used: clampPct(Number(wk.used_percent)), resetsAt: resetDate(wk.resets_at)});
+            used: clampPct(Number(wk.used_percent)), resetsAt: resetDate(wk.resets_at), windowMs: 7 * 86400e3});
     }
     return {plan, meters, payg: json?.is_subs_active === false};
 }
@@ -60,6 +61,7 @@ export default {
     icons: ['muse', 'meta-muse', 'muse-code'],
     minInterval: 300,
     experimental: true,
+    cli: {cmd: 'muse', env: dir => ({MUSE_AUTH_PATH: dir.endsWith('.json') ? dir : `${dir}/auth.json`})},
     accounts: {kind: 'folder', hint: 'Folder with its auth.json', example: '~/.config/muse-work',
         howto: 'Sign in with MUSE_AUTH_PATH=<folder>/auth.json muse login'},
     setup: 'Sign in to the Muse CLI (`muse login`) with a Muse subscription.',

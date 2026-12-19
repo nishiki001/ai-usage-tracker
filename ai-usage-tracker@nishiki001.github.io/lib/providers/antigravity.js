@@ -24,7 +24,8 @@ const DAEMON_DIRS = [
     path(HOME, '.gemini', 'antigravity-cli', 'daemon'),
 ];
 const STATUS_PATH = '/exa.language_server_pb.LanguageServerService/GetUserStatus';
-const WINDOW_NAMES = {'5h': '5-hour', 'weekly': 'Weekly', 'daily': 'Daily', 'monthly': 'Monthly'};
+const WINDOW_NAMES = {'5h': 'Session', 'weekly': 'Weekly', 'daily': 'Daily', 'monthly': 'Monthly'};
+const WINDOW_MS = {'5h': 5 * 3600e3, 'weekly': 7 * 86400e3, 'daily': 86400e3};
 const WINDOW_ORDER = {'5h': 0, 'daily': 1, 'weekly': 2, 'monthly': 3};
 
 // --- 1. agy CLI ------------------------------------------------------------
@@ -45,7 +46,9 @@ export function parseAgy(json, now = new Date()) {
                 reset = null;
             meters.push({
                 key: b.id ?? `${group}:${b.window}`,
-                label: `${group} · ${WINDOW_NAMES[b.window] ?? b.name ?? b.window}`,
+                group,
+                label: WINDOW_NAMES[b.window] ?? b.name ?? b.window,
+                windowMs: WINDOW_MS[b.window],
                 used: clampPct((1 - b.remaining_fraction) * 100),
                 resetsAt: reset,
                 _order: gi * 10 + (WINDOW_ORDER[b.window] ?? 5),
@@ -220,6 +223,7 @@ export default {
     apps: {ids: ['antigravity.desktop', 'antigravity-app.desktop', 'google-antigravity.desktop'], name: /^(Google )?Antigravity$/},
     minInterval: 120,
     setup: 'Install the Antigravity CLI (`agy`) and sign in, or open the Antigravity app.',
+    cli: {cmd: 'agy', env: dir => ({HOME: dir, DBUS_SESSION_BUS_ADDRESS: 'disabled:'})},
     accounts: {kind: 'folder', hint: 'Home folder for this account', example: '~/.agy-work',
         howto: 'Sign in with HOME=<folder> DBUS_SESSION_BUS_ADDRESS=disabled: agy login'},
 

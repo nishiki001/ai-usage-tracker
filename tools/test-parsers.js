@@ -23,7 +23,7 @@ const NOW = new Date('2029-12-31T23:00:00Z');
 const R1 = '2030-01-01T01:00:00Z', R2 = '2030-01-01T05:00:00Z';
 
 // --- common
-eq('windowLabel', [18000, 604800, 2592000, 7200].map(windowLabel), ['Session (5h)', 'Weekly', '30-day window', '2h window']);
+eq('windowLabel', [18000, 604800, 2592000, 7200].map(windowLabel), ['Session', 'Weekly', '30-day window', '2h window']);
 eq('toDate epoch s/ms/date-only', [toDate(1893456000).toISOString(), toDate(1893456000000).toISOString(), toDate('2030-01-01').toISOString()],
     ['2030-01-01T00:00:00.000Z', '2030-01-01T00:00:00.000Z', '2030-01-01T00:00:00.000Z']);
 eq('identical quotas merge into "All models"',
@@ -54,7 +54,7 @@ const c = claude({
     seven_day_opus: {utilization: 60, resets_at: R2}, seven_day_oauth_apps: null,
     extra_usage: {is_enabled: true, utilization: 100},
 });
-eq('claude labels', c.map(m => m.label), ['Session (5h)', 'Weekly (all models)', 'Weekly (Opus)', 'Extra usage (monthly)']);
+eq('claude labels', c.map(m => m.label), ['Session', 'Weekly', 'Weekly · Opus', 'Extra usage (monthly)']);
 eq('claude headline ignores extra usage', headline({status: 'ok', meters: c}), 60);
 
 // --- antigravity
@@ -83,10 +83,10 @@ const agy = parseAgy({status: 'SUCCESS', command: {data: {groups: [
         {id: '3p-5h', window: '5h', remaining_fraction: 1, reset_time: '1970-01-01T00:00:00Z'},
     ]},
 ]}}}, NOW);
-eq('agy: groups, 5-hour before weekly, epoch reset dropped', agy.map(m => [m.key, m.label, Math.round(m.used), m.resetsAt?.toISOString() ?? null]), [
-    ['gemini-5h', 'Gemini · 5-hour', 60, '2030-01-01T01:00:00.000Z'],
+eq('agy: groups, 5-hour before weekly, epoch reset dropped', agy.map(m => [m.key, `${m.group} · ${m.label}`, Math.round(m.used), m.resetsAt?.toISOString() ?? null]), [
+    ['gemini-5h', 'Gemini · Session', 60, '2030-01-01T01:00:00.000Z'],
     ['gemini-weekly', 'Gemini · Weekly', 10, '2030-01-01T05:00:00.000Z'],
-    ['3p-5h', 'Claude & GPT · 5-hour', 0, null],
+    ['3p-5h', 'Claude & GPT · Session', 0, null],
 ]);
 eq('agy: no model list clutter', agy.every(m => m.detail === undefined), true);
 
@@ -95,7 +95,7 @@ const cx = codex({plan_type: 'plus', rate_limit: {
     primary_window: {used_percent: 12, limit_window_seconds: 18000, reset_at: 1893456000},
     secondary_window: {used_percent: 40, limit_window_seconds: 604800, reset_after_seconds: 3600},
 }});
-eq('codex', [cx.plan, ...cx.meters.map(m => [m.label, m.used])], ['Plus', ['Session (5h)', 12], ['Weekly', 40]]);
+eq('codex', [cx.plan, ...cx.meters.map(m => [m.label, m.used])], ['Plus', ['Session', 12], ['Weekly', 40]]);
 
 const fakeJwt = claims => `x.${imports.gi.GLib.base64_encode(new TextEncoder().encode(JSON.stringify(claims))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')}.y`;
 eq('codex plan from login token', planFromTokens({id_token: fakeJwt({'https://api.openai.com/auth': {chatgpt_plan_type: 'pro'}})}), 'Pro');
@@ -129,7 +129,7 @@ eq('openrouter key without limit', parseKey({data: {limit: null, usage: 3}}), nu
     const r = muse({is_subs_active: true, subs_tier_name: 'Muse Pro', subs_usage: {
         window: {used_percent: 12.5, window_duration_mins: 300, resets_at: 1798000000},
         weekly: {used_percent: 40, resets_at: '2026-12-27T00:00:00Z'}}});
-    eq('muse: plan and windows', [r.plan, r.meters.map(m => [m.label, m.used])], ['Muse Pro', [['Session (5h)', 12.5], ['Weekly', 40]]]);
+    eq('muse: plan and windows', [r.plan, r.meters.map(m => [m.label, m.used])], ['Muse Pro', [['Session', 12.5], ['Weekly', 40]]]);
     eq('muse: epoch-seconds reset', r.meters[0].resetsAt.getTime(), 1798000000000);
     eq('muse: pay as you go', [muse({is_subs_active: false, subs_tier_name: null}).payg, muse({is_subs_active: false}).meters.length], [true, 0]);
 }

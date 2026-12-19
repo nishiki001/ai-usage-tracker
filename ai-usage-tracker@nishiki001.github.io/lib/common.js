@@ -227,7 +227,7 @@ export function windowLabel(seconds) {
         return 'Usage';
     const h = Math.round(seconds / 3600);
     if (h === 5)
-        return 'Session (5h)';
+        return 'Session';
     if (h === 24 * 7)
         return 'Weekly';
     if (h % 24 === 0)

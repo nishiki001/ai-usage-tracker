@@ -20,6 +20,7 @@ function windowMeter(win, keyPrefix, fallbackLabel) {
         label: win.limit_window_seconds ? windowLabel(win.limit_window_seconds) : fallbackLabel,
         used: clampPct(win.used_percent),
         resetsAt,
+        windowMs: win.limit_window_seconds ? win.limit_window_seconds * 1000 : undefined,
     };
 }
 
@@ -36,7 +37,7 @@ export function parse(json) {
         for (const w of [extra.rate_limit?.primary_window, extra.rate_limit?.secondary_window]) {
             const m = windowMeter(w, name, name);
             if (m)
-                meters.push({...m, label: `${m.label} (${name})`});
+                meters.push({...m, group: name});
         }
     }
     return {plan: capitalize(json?.plan_type), meters};
@@ -62,6 +63,7 @@ export default {
     minInterval: 120,
     experimental: true,
     setup: 'Sign in to the Codex CLI (`codex login`) with a ChatGPT plan.',
+    cli: {cmd: 'codex', env: dir => ({CODEX_HOME: dir})},
     accounts: {kind: 'folder', hint: 'Codex home folder', example: '~/.codex-work',
         howto: 'Sign in with CODEX_HOME=<folder> codex login'},
 

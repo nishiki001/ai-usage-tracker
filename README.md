@@ -66,6 +66,14 @@ always report identical numbers, so the tracker merges identical ones into a
 single bar (e.g. "Gemini models" and "Claude models" in Antigravity). If they ever
 diverge, they're shown separately.
 
+## Reading the dropdown
+
+Each account gets a block: its logo, name, label and plan, and a terminal
+button that opens its CLI (as that account). Every limit is one line: the
+bar, % used, and time until it resets. The small tick on a bar is where you
+would be at an even pace through that window; it turns red when you're
+using it up faster than that.
+
 ## Several accounts per tool
 
 Have two Claude subscriptions, or a work and a personal Codex? Open Settings,
