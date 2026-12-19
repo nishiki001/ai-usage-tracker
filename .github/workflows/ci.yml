@@ -16,6 +16,9 @@ jobs:
       - name: Parser tests
         run: gjs -m tools/test-parsers.js
 
+      - name: Plan memory test
+        run: XDG_CACHE_HOME="$(mktemp -d)" gjs -m tools/test-plan-memory.js
+
       - name: Validate settings schema
         run: glib-compile-schemas --strict --dry-run ai-usage-tracker@nishiki001.github.io/schemas
 

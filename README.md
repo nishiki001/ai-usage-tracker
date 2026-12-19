@@ -92,6 +92,9 @@ GObject bindings are installed (`gir1.2-secret-1` on Debian/Ubuntu,
 - **Antigravity shows "–".** Sign in to the Antigravity CLI once by running
   `agy` in a terminal (after that, no app is needed), or open the Antigravity app.
 - **A tool you use is missing.** Open Settings: it lists what each tool needs.
+- **No plan name next to Antigravity.** The Antigravity CLI doesn't report the
+  subscription; only the app does. Open the Antigravity app once and the
+  tracker remembers the plan from then on.
 - **Logs:** `journalctl --user -f -o cat /usr/bin/gnome-shell | grep -i "ai usage"`
 
 ## How it works / privacy
@@ -121,6 +124,7 @@ tools/
 
 ```bash
 gjs -m tools/test-parsers.js      # offline tests
+XDG_CACHE_HOME=$(mktemp -d) gjs -m tools/test-plan-memory.js
 gjs -m tools/cli.js               # live check of all providers
 gjs -m tools/cli.js codex         # ...or just some
 ```
