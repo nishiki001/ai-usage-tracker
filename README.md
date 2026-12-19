@@ -24,8 +24,9 @@ that name in your icon theme (Papirus and many others include Claude,
 Antigravity, OpenAI and Gemini), or a file you drop in
 `~/.local/share/ai-usage-tracker/icons/<tool>.svg` (or `.png`; tool ids:
 `claude`, `antigravity`, `codex`, `copilot`, `gemini-cli`, `zai`,
-`openrouter`). Otherwise a coloured symbol is shown. No vendor artwork ships
-with the extension.
+`openrouter`). For Copilot, Z.AI and OpenRouter, whose logos themes rarely
+include, a monochrome logo is bundled as the last resort; anything else falls
+back to a coloured symbol.
 
 **Alerts:** you get a notification when any limit (5-hour, weekly, per-model,
 …) reaches **50, 70, 80 and 90%** used. Each step fires once per limit window,
@@ -111,7 +112,7 @@ ai-usage-tracker@nishiki001.github.io/
   lib/secrets.js      API key storage
   lib/registry.js     list of providers
   lib/notify.js       stepped alert logic and remembered state
-  icons/              top-bar icon
+  icons/              top-bar icon; providers/ has bundled logos (Simple Icons)
   lib/providers/*.js  one file per tool
 tools/
   cli.js              live fetch from every provider, printed to the terminal
@@ -139,3 +140,9 @@ To try changes without logging out, run a throwaway headless shell:
 
 MIT. See [LICENSE](LICENSE). Not affiliated with Anthropic, Google, OpenAI,
 GitHub, Z.AI or OpenRouter.
+
+The bundled logos in `icons/providers/` (GitHub Copilot, Z.ai, OpenRouter) are
+from [Simple Icons](https://simpleicons.org) under
+[CC0 1.0](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md).
+They are trademarks of their respective owners and are used only to identify
+each service.

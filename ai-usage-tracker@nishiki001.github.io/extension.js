@@ -25,11 +25,12 @@ const FLIP_MS = 170; // each half of the card-flip between tools
 //   1. its installed desktop app's icon (the real logo),
 //   2. an icon with its name in the user's icon theme (Papirus etc. have many),
 //   3. a user-supplied file: ~/.local/share/ai-usage-tracker/icons/<id>.svg|png,
-// else null, and the coloured glyph is shown instead. This means CLI-only
-// users still get logos whenever their theme or they themselves provide one.
+//   4. a bundled symbolic logo (icons/providers/, from Simple Icons, CC0) for
+//      tools whose logos themes rarely include (Copilot, Z.AI, OpenRouter),
+// else null, and the coloured glyph is shown instead.
 const USER_ICON_DIR = GLib.build_filenamev([GLib.get_user_data_dir(), 'ai-usage-tracker', 'icons']);
 
-function providerLogo(provider) {
+function providerLogo(provider, extDir) {
     const sys = Shell.AppSystem.get_default();
     for (const id of provider.apps?.ids ?? []) {
         const icon = sys.lookup_app(id)?.get_icon();
@@ -57,6 +58,9 @@ function providerLogo(provider) {
         if (GLib.file_test(file, GLib.FileTest.EXISTS))
             return Gio.icon_new_for_string(file);
     }
+    const bundled = GLib.build_filenamev([extDir, 'icons', 'providers', `${provider.id}-symbolic.svg`]);
+    if (GLib.file_test(bundled, GLib.FileTest.EXISTS))
+        return Gio.icon_new_for_string(bundled);
     return null;
 }
 
@@ -126,7 +130,7 @@ class Indicator extends PanelMenu.Button {
         this._busy = false;
         this._notifyState = new NotifyState();
         this._gicon = Gio.icon_new_for_string(`${ext.path}/icons/ai-usage-symbolic.svg`);
-        this._logos = new Map(PROVIDERS.map(p => [p.id, providerLogo(p)]));
+        this._logos = new Map(PROVIDERS.map(p => [p.id, providerLogo(p, ext.path)]));
         this._cycleId = null; // provider currently shown in "cycle" mode
 
         this._panelBox = new St.BoxLayout({style_class: 'panel-status-menu-box aiu-panel'});
