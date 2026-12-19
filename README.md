@@ -7,11 +7,12 @@ used, right in the top bar, for **Claude, Antigravity, Codex, GitHub Copilot,
 Gemini CLI, Z.AI and OpenRouter**.
 
 ```
-[Claude logo] 66%   →  flips to  →  [Antigravity logo] 99%   →  …
+[Claude logo] 34%   →  flips to  →  [Antigravity logo] 1%   →  …
 ```
 
 One item in the corner that flips between the tools you use every few seconds,
-each with its logo and **usage left** on that tool's tightest limit. The number
+each with its logo and how much of that tool's tightest limit is **used** (the
+same "% used" the tools themselves show). The number
 turns yellow when a limit is 70% used and red at 90%. Click it for a dropdown
 with every limit of every tool as a bar, with a "resets in …" countdown.
 
@@ -26,8 +27,8 @@ remembers what it already told you, so logging in again doesn't repeat alerts.
 The steps are configurable.
 
 **Settings** let you change the flip interval, show just the single tightest
-limit across all tools, show every tool side by side, or show usage used
-instead of usage left.
+limit across all tools, show every tool side by side, or show usage left
+instead of used.
 
 It needs **no setup** for tools you already use: it reads the logins those
 tools saved on your computer and hides any tool you don't have. It only ever

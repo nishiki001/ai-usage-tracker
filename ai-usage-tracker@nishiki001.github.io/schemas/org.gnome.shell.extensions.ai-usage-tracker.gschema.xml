@@ -21,8 +21,8 @@
       <summary>Seconds each tool is shown before flipping to the next ("cycle" style)</summary>
     </key>
     <key name="show-remaining" type="b">
-      <default>true</default>
-      <summary>Show percentages as usage left (true) or usage used (false)</summary>
+      <default>false</default>
+      <summary>Show percentages as usage left (true) or used (false, the default, like the tools themselves)</summary>
     </key>
     <key name="refresh-interval" type="i">
       <range min="30" max="3600"/>

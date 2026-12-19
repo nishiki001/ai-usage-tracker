@@ -91,8 +91,8 @@ export default class AiUsageTrackerPrefs extends ExtensionPreferences {
         syncStyle();
 
         const remaining = new Adw.SwitchRow({
-            title: 'Show usage left',
-            subtitle: 'Off shows how much is used instead',
+            title: 'Show usage left instead of used',
+            subtitle: 'Off (default) shows "% used", the same as Claude and the other tools',
         });
         settings.bind('show-remaining', remaining, 'active', Gio.SettingsBindFlags.DEFAULT);
         behaviour.add(remaining);

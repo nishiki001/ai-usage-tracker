@@ -380,7 +380,7 @@ class Indicator extends PanelMenu.Button {
                 const reset = formatReset(m.resetsAt);
                 this._notify(
                     `${res.name}: ${m.label} ${Math.round(m.used)}% used`,
-                    `${Math.round(100 - m.used)}% left${reset ? `, ${reset}` : ''}.`,
+                    reset ? `${reset.charAt(0).toUpperCase()}${reset.slice(1)}.` : 'Approaching the limit.',
                     t >= 90);
             }
         }
