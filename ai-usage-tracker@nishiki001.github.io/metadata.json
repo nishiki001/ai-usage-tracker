@@ -1,0 +1,14 @@
+{
+  "uuid": "ai-usage-tracker@nishiki001.github.io",
+  "name": "AI Usage Tracker",
+  "description": "Shows how much of your AI subscription limits you've used (Claude, Antigravity, Codex, GitHub Copilot, Gemini CLI, Z.AI, OpenRouter) in the top bar. Reads the logins those tools already saved; never modifies them.",
+  "shell-version": [
+    "48",
+    "49",
+    "50",
+    "51"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.ai-usage-tracker",
+  "version-name": "1.1",
+  "url": "https://github.com/nishiki001/ai-usage-tracker"
+}

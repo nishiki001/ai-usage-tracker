@@ -1,0 +1,29 @@
+.aiu-panel { spacing: 10px; }
+.aiu-panel-item { spacing: 3px; }
+.aiu-glyph { font-weight: bold; }
+.aiu-panel-pct { font-feature-settings: "tnum"; }
+.aiu-stale { opacity: 0.6; }
+
+.aiu-level-ok   { color: #8ccf7e; }
+.aiu-level-warn { color: #e5c07b; }
+.aiu-level-crit { color: #ef6b73; }
+.aiu-level-none { color: inherit; }
+.aiu-panel-pct.aiu-level-ok { color: inherit; }
+
+.aiu-header { font-weight: bold; }
+.aiu-plan { font-size: 0.85em; opacity: 0.7; }
+.aiu-meter { spacing: 4px; padding: 2px 0; }
+.aiu-meter-label { font-size: 0.95em; }
+.aiu-meter-pct { font-weight: bold; font-feature-settings: "tnum"; }
+.aiu-meter-sub, .aiu-updated { font-size: 0.8em; opacity: 0.65; }
+.aiu-note { font-size: 0.85em; opacity: 0.8; max-width: 260px; }
+
+.aiu-bar-track {
+  height: 6px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.12);
+}
+.aiu-bar-fill { height: 6px; border-radius: 3px; }
+.aiu-bar-fill.aiu-level-ok   { background-color: #8ccf7e; }
+.aiu-bar-fill.aiu-level-warn { background-color: #e5c07b; }
+.aiu-bar-fill.aiu-level-crit { background-color: #ef6b73; }

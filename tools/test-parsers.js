@@ -1,0 +1,99 @@
+// Offline checks of the response parsers: gjs -m tools/test-parsers.js
+import {groupSharedQuotas, headline, windowLabel, toDate} from '../ai-usage-tracker@nishiki001.github.io/lib/common.js';
+import {parse as claude} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/claude.js';
+import {parse as antigravity} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/antigravity.js';
+import {parse as codex} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/codex.js';
+import {parse as copilot} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/copilot.js';
+import {parse as geminiCli} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/gemini-cli.js';
+import {parse as zai} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/zai.js';
+import {parseCredits, parseKey} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/openrouter.js';
+
+let failed = 0;
+const eq = (name, a, b) => {
+    const ok = JSON.stringify(a) === JSON.stringify(b);
+    if (!ok)
+        failed++;
+    print(`${ok ? 'PASS' : 'FAIL'} ${name}${ok ? '' : `\n     got  ${JSON.stringify(a)}\n     want ${JSON.stringify(b)}`}`);
+};
+const NOW = new Date('2029-12-31T23:00:00Z');
+const R1 = '2030-01-01T01:00:00Z', R2 = '2030-01-01T05:00:00Z';
+
+// --- common
+eq('windowLabel', [18000, 604800, 2592000, 7200].map(windowLabel), ['Session (5h)', 'Weekly', '30-day window', '2h window']);
+eq('toDate epoch s/ms/date-only', [toDate(1893456000).toISOString(), toDate(1893456000000).toISOString(), toDate('2030-01-01').toISOString()],
+    ['2030-01-01T00:00:00.000Z', '2030-01-01T00:00:00.000Z', '2030-01-01T00:00:00.000Z']);
+eq('identical quotas merge into "All models"',
+    groupSharedQuotas([
+        {model: 'Neon (High)', family: 'Neon', remaining: 1, resetsAt: new Date(R1)},
+        {model: 'Helium (Low)', family: 'Helium', remaining: 1, resetsAt: new Date(R1)},
+    ], NOW).map(m => [m.label, m.used, m.detail]),
+    [['All models', 0, 'Neon, Helium']]);
+eq('diverging quotas split, busiest first',
+    groupSharedQuotas([
+        {model: 'Neon (High)', family: 'Neon', remaining: 0.4, resetsAt: new Date(R1)},
+        {model: 'Neon (Low)', family: 'Neon', remaining: 0.4, resetsAt: new Date(R1)},
+        {model: 'Helium (Low)', family: 'Helium', remaining: 0.4, resetsAt: new Date(R1)},
+        {model: 'Opus (Low)', family: 'Opus', remaining: 0.9, resetsAt: new Date(R2)},
+    ], NOW).map(m => [m.label, Math.round(m.used)]),
+    [['Neon + Helium', 60], ['Opus', 10]]);
+
+// --- claude
+const c = claude({
+    five_hour: {utilization: 42, resets_at: R1}, seven_day: {utilization: 18.5, resets_at: R2},
+    seven_day_opus: {utilization: 60, resets_at: R2}, seven_day_oauth_apps: null,
+    extra_usage: {is_enabled: true, utilization: 100},
+});
+eq('claude labels', c.map(m => m.label), ['Session (5h)', 'Weekly (all models)', 'Weekly (Opus)', 'Extra usage (monthly)']);
+eq('claude headline ignores extra usage', headline({status: 'ok', meters: c}), 60);
+
+// --- antigravity
+const ag = antigravity({userStatus: {
+    userTier: {name: 'Google AI Pro'},
+    planStatus: {planInfo: {teamsTier: 'TEAMS_TIER_PRO'}},
+    cascadeModelConfigData: {clientModelConfigs: [
+        {label: 'Gemini Neon (High)', allowedTiers: ['TEAMS_TIER_PRO'], quotaInfo: {remainingFraction: 0.25, resetTime: R1}},
+        {label: 'Gemini Helium (Low)', allowedTiers: ['TEAMS_TIER_PRO'], quotaInfo: {remainingFraction: 0.25, resetTime: R1}},
+        {label: 'Gemini Argon (High)', allowedTiers: ['TEAMS_TIER_PRO_ULTIMATE'], quotaInfo: {remainingFraction: 1, resetTime: R1}},
+        {label: 'Claude Opus 5.5 (High)', quotaInfo: {remainingFraction: 1, resetTime: '2000-01-01T00:00:00Z'}},
+        {label: 'No quota model'},
+    ]},
+}}, NOW);
+eq('ag plan', ag.plan, 'Google AI Pro');
+eq('ag: shared pool merged, other-tier model hidden', ag.meters.map(m => [m.label, m.used, m.resetsAt?.toISOString() ?? null]),
+    [['Gemini Neon + Gemini Helium', 75, '2030-01-01T01:00:00.000Z'], ['Claude Opus 5.5', 0, null]]);
+
+// --- codex
+const cx = codex({plan_type: 'plus', rate_limit: {
+    primary_window: {used_percent: 12, limit_window_seconds: 18000, reset_at: 1893456000},
+    secondary_window: {used_percent: 40, limit_window_seconds: 604800, reset_after_seconds: 3600},
+}});
+eq('codex', [cx.plan, ...cx.meters.map(m => [m.label, m.used])], ['Plus', ['Session (5h)', 12], ['Weekly', 40]]);
+
+// --- copilot
+const cp = copilot({copilot_plan: 'individual', quota_reset_date: '2030-02-01', quota_snapshots: {
+    premium_interactions: {entitlement: 300, remaining: 240, percent_remaining: 80, unlimited: false},
+    chat: {unlimited: true}, completions: {unlimited: true},
+}});
+eq('copilot', [cp.plan, cp.unlimited, ...cp.meters.map(m => [m.label, m.used, m.detail, m.resetsAt.toISOString()])],
+    ['Individual', 2, ['Premium requests', 20, '60 of 300 used', '2030-02-01T00:00:00.000Z']]);
+
+// --- gemini cli
+eq('gemini-cli merges _vertex twin', geminiCli({buckets: [
+    {modelId: 'gemini-2.5-pro', remainingFraction: 0.5, resetTime: '2099-01-01T00:00:00Z'},
+    {modelId: 'gemini-2.5-pro_vertex', remainingFraction: 0.5, resetTime: '2099-01-01T00:00:00Z'},
+]}).map(m => [m.label, m.used]), [['All models', 50]]);
+
+// --- z.ai
+const z = zai({data: {planName: 'GLM Coding Pro', limits: [{type: 'TOKENS_LIMIT', percentage: 33, nextResetTime: 1893456000000}]}});
+eq('zai', [z.plan, ...z.meters.map(m => [m.label, m.used])], ['GLM Coding Pro', ['Prompts / tokens', 33]]);
+
+// --- openrouter
+eq('openrouter credits', parseCredits({data: {total_credits: 10, total_usage: 2.5}}),
+    {key: 'credits', label: 'Credits', used: 25, detail: '$2.50 of $10.00 used · $7.50 left'});
+eq('openrouter key without limit', parseKey({data: {limit: null, usage: 3}}), null);
+
+if (failed) {
+    print(`\n${failed} failed`);
+    imports.system.exit(1);
+}
+print('\nall passed');

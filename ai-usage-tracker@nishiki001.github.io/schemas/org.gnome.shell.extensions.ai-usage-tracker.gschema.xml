@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.ai-usage-tracker" path="/org/gnome/shell/extensions/ai-usage-tracker/">
+    <key name="disabled-providers" type="as">
+      <default>[]</default>
+      <summary>Providers turned off by the user</summary>
+      <description>Provider ids (claude, antigravity, codex, copilot, gemini-cli, zai, openrouter). Providers that aren't set up on this computer are hidden automatically.</description>
+    </key>
+    <key name="panel-style" type="s">
+      <choices>
+        <choice value="each"/>
+        <choice value="max"/>
+      </choices>
+      <default>"each"</default>
+      <summary>Top bar: one number per provider ("each"), or just the highest ("max")</summary>
+    </key>
+    <key name="refresh-interval" type="i">
+      <range min="30" max="3600"/>
+      <default>300</default>
+      <summary>Refresh interval in seconds</summary>
+      <description>Online providers also have their own minimum interval (2–5 minutes).</description>
+    </key>
+    <key name="notify-threshold" type="i">
+      <range min="0" max="100"/>
+      <default>90</default>
+      <summary>Notify when a limit reaches this percentage (0 = off)</summary>
+    </key>
+  </schema>
+</schemalist>
