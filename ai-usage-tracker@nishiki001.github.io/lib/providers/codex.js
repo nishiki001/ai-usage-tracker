@@ -46,6 +46,7 @@ export default {
     name: 'Codex',
     glyph: '◎',
     color: '#10a37f',
+    icons: ['openai', 'chatgpt', 'codex'],
     apps: {ids: ['codex.desktop', 'chatgpt.desktop'], name: /^(Codex|ChatGPT)$/},
     minInterval: 120,
     experimental: true,

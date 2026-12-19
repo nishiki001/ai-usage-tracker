@@ -25,6 +25,7 @@ export default {
     name: 'Z.AI',
     glyph: 'Z',
     color: '#5b8def',
+    icons: ['zai', 'z-ai', 'zhipu'],
     minInterval: 120,
     experimental: true,
     apiKey: {env: ['ZAI_API_KEY', 'Z_AI_API_KEY'], hint: 'API key from z.ai → API Keys'},

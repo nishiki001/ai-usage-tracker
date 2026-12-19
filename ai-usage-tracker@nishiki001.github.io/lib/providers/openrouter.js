@@ -32,6 +32,7 @@ export default {
     name: 'OpenRouter',
     glyph: '⇄',
     color: '#8b8fa3',
+    icons: ['openrouter'],
     minInterval: 300,
     apiKey: {env: ['OPENROUTER_API_KEY'], hint: 'API key from openrouter.ai/keys'},
     setup: 'Paste an OpenRouter API key in Settings.',

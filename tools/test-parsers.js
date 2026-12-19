@@ -1,7 +1,7 @@
 // Offline checks of the response parsers: gjs -m tools/test-parsers.js
 import {groupSharedQuotas, headline, windowLabel, toDate} from '../ai-usage-tracker@nishiki001.github.io/lib/common.js';
 import {parse as claude} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/claude.js';
-import {parse as antigravity} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/antigravity.js';
+import {parse as antigravity, parseAgy} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/antigravity.js';
 import {parse as codex} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/codex.js';
 import {parse as copilot} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/copilot.js';
 import {parse as geminiCli} from '../ai-usage-tracker@nishiki001.github.io/lib/providers/gemini-cli.js';
@@ -69,6 +69,23 @@ const ag = antigravity({userStatus: {
 eq('ag plan', ag.plan, 'Google AI Pro');
 eq('ag: shared pool merged, other-tier model hidden', ag.meters.map(m => [m.label, m.used, m.resetsAt?.toISOString() ?? null]),
     [['Gemini models', 75, '2030-01-01T01:00:00.000Z'], ['Claude Opus 5.5', 0, null]]);
+
+// --- antigravity CLI (agy usage --json)
+const agy = parseAgy({status: 'SUCCESS', command: {data: {groups: [
+    {name: 'Gemini Models', description: 'Models within this group: Gemini Neon, Gemini Carbon', buckets: [
+        {id: 'gemini-weekly', window: 'weekly', remaining_fraction: 0.9, reset_time: R2},
+        {id: 'gemini-5h', window: '5h', remaining_fraction: 0.4, reset_time: R1},
+    ]},
+    {name: 'Claude and GPT models', buckets: [
+        {id: '3p-5h', window: '5h', remaining_fraction: 1, reset_time: '1970-01-01T00:00:00Z'},
+    ]},
+]}}}, NOW);
+eq('agy: groups, 5-hour before weekly, epoch reset dropped', agy.map(m => [m.key, m.label, Math.round(m.used), m.resetsAt?.toISOString() ?? null]), [
+    ['gemini-5h', 'Gemini · 5-hour', 60, '2030-01-01T01:00:00.000Z'],
+    ['gemini-weekly', 'Gemini · Weekly', 10, '2030-01-01T05:00:00.000Z'],
+    ['3p-5h', 'Claude and GPT · 5-hour', 0, null],
+]);
+eq('agy: model list as detail', agy[0].detail, 'Gemini Neon, Gemini Carbon');
 
 // --- codex
 const cx = codex({plan_type: 'plus', rate_limit: {

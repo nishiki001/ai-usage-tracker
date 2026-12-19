@@ -90,16 +90,56 @@ export async function listDir(dirPath) {
     return out;
 }
 
-/** Run a command and return trimmed stdout, or null if it fails or is missing. */
-export async function runCommand(argv) {
+/**
+ * Run a command. Resolves to {ok, out}: ok is true if it exited successfully,
+ * out is its combined stdout+stderr, trimmed. Missing programs and runs
+ * longer than timeoutSec (which are killed) give {ok: false, out: ''}.
+ */
+export async function runCommandFull(argv, timeoutSec = 30) {
+    let proc;
     try {
-        const proc = Gio.Subprocess.new(argv,
-            Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
-        const [stdout] = await proc.communicate_utf8_async(null, null);
-        return proc.get_successful() ? stdout.trim() : null;
+        proc = Gio.Subprocess.new(argv,
+            Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE);
     } catch (_e) {
-        return null;
+        return {ok: false, out: ''};
     }
+    const cancellable = new Gio.Cancellable();
+    const timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, timeoutSec, () => {
+        cancellable.cancel();
+        proc.force_exit();
+        return GLib.SOURCE_REMOVE;
+    });
+    try {
+        const [stdout] = await proc.communicate_utf8_async(null, cancellable);
+        return {ok: proc.get_successful(), out: (stdout ?? '').trim()};
+    } catch (_e) {
+        return {ok: false, out: ''};
+    } finally {
+        if (!cancellable.is_cancelled())
+            GLib.source_remove(timer);
+    }
+}
+
+/** Run a command and return trimmed output, or null if it didn't succeed. */
+export async function runCommand(argv, timeoutSec = 30) {
+    const {ok, out} = await runCommandFull(argv, timeoutSec);
+    return ok ? out : null;
+}
+
+/**
+ * Find an executable. GNOME Shell's PATH often lacks ~/.local/bin, where
+ * CLI installers usually put things, so look there too.
+ */
+export function findProgram(name, extraDirs = []) {
+    const inPath = GLib.find_program_in_path(name);
+    if (inPath)
+        return inPath;
+    for (const dir of [path(HOME, '.local', 'bin'), path(HOME, 'bin'), ...extraDirs]) {
+        const p = path(dir, name);
+        if (GLib.file_test(p, GLib.FileTest.IS_EXECUTABLE))
+            return p;
+    }
+    return null;
 }
 
 /**

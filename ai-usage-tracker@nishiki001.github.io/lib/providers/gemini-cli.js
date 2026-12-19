@@ -25,6 +25,7 @@ export default {
     name: 'Gemini CLI',
     glyph: '◆',
     color: '#4285f4',
+    icons: ['gemini', 'google-gemini', 'gemini-cli'],
     minInterval: 120,
     experimental: true,
     setup: 'Sign in to the Gemini CLI (`gemini`) with a Google account it supports.',

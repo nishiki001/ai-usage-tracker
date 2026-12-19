@@ -16,9 +16,16 @@ same "% used" the tools themselves show). The number
 turns yellow when a limit is 70% used and red at 90%. Click it for a dropdown
 with every limit of every tool as a bar, with a "resets in …" countdown.
 
-Logos are taken from the tool's desktop app if you have it installed (Claude,
-Antigravity, ChatGPT/Codex); no vendor artwork ships with the extension. Tools
-without a desktop app show a coloured symbol instead.
+**No apps needed:** everything works for people who only use the command-line
+tools (`claude`, `agy`, `codex`, `gh`, `gemini`); desktop apps are optional.
+
+**Logos** come from, in order: the tool's desktop app if installed, an icon of
+that name in your icon theme (Papirus and many others include Claude,
+Antigravity, OpenAI and Gemini), or a file you drop in
+`~/.local/share/ai-usage-tracker/icons/<tool>.svg` (or `.png`; tool ids:
+`claude`, `antigravity`, `codex`, `copilot`, `gemini-cli`, `zai`,
+`openrouter`). Otherwise a coloured symbol is shown. No vendor artwork ships
+with the extension.
 
 **Alerts:** you get a notification when any limit (5-hour, weekly, per-model,
 …) reaches **50, 70, 80 and 90%** used. Each step fires once per limit window,
@@ -39,7 +46,7 @@ tools saved on your computer and hides any tool you don't have. It only ever
 | Tool | Shows | Reads | Status |
 |---|---|---|---|
 | ✳ **Claude** (Claude Code, Pro/Max) | 5-hour session, weekly, per-model weekly, extra usage | `~/.claude/.credentials.json` | Works |
-| ✦ **Antigravity** | Model quotas, grouped by shared pool, only models your plan includes | The running Antigravity app (`~/.gemini/antigravity/daemon/`) | Works |
+| ✦ **Antigravity** | 5-hour and weekly limits per model group (Gemini; Claude and GPT) | The Antigravity CLI (`agy usage --json`), no app needed; or the running Antigravity app | Works |
 | ⬢ **GitHub Copilot** | Premium requests, chat, completions (monthly) | `gh auth token` or `~/.config/github-copilot/` | Works |
 | ◎ **Codex** (ChatGPT plan) | 5-hour and weekly windows | `~/.codex/auth.json` | Experimental |
 | ◆ **Gemini CLI** | Per-model daily quota | `~/.gemini/oauth_creds.json` | Experimental |
@@ -50,8 +57,9 @@ tools saved on your computer and hides any tool you don't have. It only ever
 service and passes offline tests, but hasn't been confirmed against a live
 account yet. Reports (working or not) are very welcome.
 
-**About quota groups (Antigravity, Gemini CLI):** these services report a quota
-for every model but don't say which models share one. Models in the same pool
+**About quota groups:** the Antigravity CLI reports its official model groups.
+The Antigravity app and the Gemini CLI report a quota for every model but don't
+say which models share one. Models in the same pool
 always report identical numbers, so the tracker merges identical ones into a
 single bar (e.g. "Gemini models" and "Claude models" in Antigravity). If they ever
 diverge, they're shown separately.
@@ -80,7 +88,8 @@ GObject bindings are installed (`gir1.2-secret-1` on Debian/Ubuntu,
   short-lived and gets renewed when you use that tool's CLI. Run it once
   (`claude`, `codex`, `gemini`) and the tracker picks up the new token on its
   next refresh.
-- **Antigravity shows "–".** Open the Antigravity app: its quota is read from the running app.
+- **Antigravity shows "–".** Sign in to the Antigravity CLI once by running
+  `agy` in a terminal (after that, no app is needed), or open the Antigravity app.
 - **A tool you use is missing.** Open Settings: it lists what each tool needs.
 - **Logs:** `journalctl --user -f -o cat /usr/bin/gnome-shell | grep -i "ai usage"`
 

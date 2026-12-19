@@ -21,18 +21,22 @@ import {NotifyState, thresholdToNotify, windowKey} from './lib/notify.js';
 const BAR_WIDTH = 240;
 const FLIP_MS = 170; // each half of the card-flip between tools
 
-// The provider's logo, borrowed from its desktop app if installed (so no
-// vendor artwork is shipped with the extension), else null.
-function appIcon(provider) {
-    if (!provider.apps)
-        return null;
+// A provider's logo, looked up in this order (no vendor artwork is shipped):
+//   1. its installed desktop app's icon (the real logo),
+//   2. an icon with its name in the user's icon theme (Papirus etc. have many),
+//   3. a user-supplied file: ~/.local/share/ai-usage-tracker/icons/<id>.svg|png,
+// else null, and the coloured glyph is shown instead. This means CLI-only
+// users still get logos whenever their theme or they themselves provide one.
+const USER_ICON_DIR = GLib.build_filenamev([GLib.get_user_data_dir(), 'ai-usage-tracker', 'icons']);
+
+function providerLogo(provider) {
     const sys = Shell.AppSystem.get_default();
-    for (const id of provider.apps.ids ?? []) {
-        const app = sys.lookup_app(id);
-        if (app?.get_icon())
-            return app.get_icon();
+    for (const id of provider.apps?.ids ?? []) {
+        const icon = sys.lookup_app(id)?.get_icon();
+        if (icon)
+            return icon;
     }
-    if (provider.apps.name) {
+    if (provider.apps?.name) {
         const info = sys.get_installed().find(a => {
             try {
                 return provider.apps.name.test(a.get_name()) && a.get_icon();
@@ -42,6 +46,16 @@ function appIcon(provider) {
         });
         if (info)
             return info.get_icon();
+    }
+    const theme = new St.IconTheme();
+    for (const name of provider.icons ?? []) {
+        if (theme.has_icon(name))
+            return new Gio.ThemedIcon({name});
+    }
+    for (const ext of ['svg', 'png']) {
+        const file = GLib.build_filenamev([USER_ICON_DIR, `${provider.id}.${ext}`]);
+        if (GLib.file_test(file, GLib.FileTest.EXISTS))
+            return Gio.icon_new_for_string(file);
     }
     return null;
 }
@@ -112,7 +126,7 @@ class Indicator extends PanelMenu.Button {
         this._busy = false;
         this._notifyState = new NotifyState();
         this._gicon = Gio.icon_new_for_string(`${ext.path}/icons/ai-usage-symbolic.svg`);
-        this._logos = new Map(PROVIDERS.map(p => [p.id, appIcon(p)]));
+        this._logos = new Map(PROVIDERS.map(p => [p.id, providerLogo(p)]));
         this._cycleId = null; // provider currently shown in "cycle" mode
 
         this._panelBox = new St.BoxLayout({style_class: 'panel-status-menu-box aiu-panel'});

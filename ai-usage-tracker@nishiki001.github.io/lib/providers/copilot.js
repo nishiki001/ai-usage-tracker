@@ -2,7 +2,7 @@
 // (~/.config/github-copilot/*.json) or, failing that, the GitHub CLI (`gh auth token`).
 
 import GLib from 'gi://GLib';
-import {path, readFirstJson, runCommand, http, httpProblem, clampPct, capitalize, toDate} from '../common.js';
+import {path, readFirstJson, runCommand, findProgram, http, httpProblem, clampPct, capitalize, toDate} from '../common.js';
 
 const CONFIG = GLib.get_user_config_dir();
 const LABELS = {premium_interactions: 'Premium requests', chat: 'Chat', completions: 'Code completions'};
@@ -16,7 +16,8 @@ async function findToken() {
         if (host.startsWith('github.com') && v?.oauth_token)
             return v.oauth_token;
     }
-    return runCommand(['gh', 'auth', 'token']);
+    const gh = findProgram('gh');
+    return gh ? runCommand([gh, 'auth', 'token'], 15) : null;
 }
 
 export function parse(json) {
@@ -45,6 +46,7 @@ export default {
     name: 'Copilot',
     glyph: '⬢',
     color: '#a371f7',
+    icons: ['github-copilot', 'copilot-github'],
     minInterval: 300,
     setup: 'Sign in with the GitHub CLI (`gh auth login`) or a Copilot editor plugin, on an account with Copilot.',
 
