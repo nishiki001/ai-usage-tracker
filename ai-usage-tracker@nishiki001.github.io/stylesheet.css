@@ -24,12 +24,14 @@
 .aiu-icon-button:active { background-color: rgba(255, 255, 255, 0.2); }
 .aiu-icon-button-icon { icon-size: 13px; }
 
-.popup-separator-menu-item.aiu-sep { padding-top: 2px; padding-bottom: 2px; }
+.popup-separator-menu-item.aiu-sep { padding-top: 8px; padding-bottom: 6px; }
+.aiu-sep .popup-separator-menu-item-separator { height: 1px; background-color: rgba(255, 255, 255, 0.22); }
 
 .popup-menu-item.aiu-header-item { padding-top: 2px; padding-bottom: 1px; }
 .aiu-header-box { spacing: 6px; }
 .aiu-header { font-weight: bold; font-size: 0.9em; }
 .aiu-header-meta { font-size: 0.75em; opacity: 0.55; }
+.aiu-plan { font-size: 0.75em; opacity: 0.65; }
 
 .popup-menu-item.aiu-meter-item { padding-top: 1px; padding-bottom: 2px; }
 .aiu-meter { spacing: 2px; }

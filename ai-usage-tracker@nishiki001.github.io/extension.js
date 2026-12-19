@@ -407,10 +407,12 @@ class Indicator extends PanelMenu.Button {
             const hbox = new St.BoxLayout({style_class: 'aiu-header-box', width: MENU_WIDTH});
             hbox.add_child(this._logo(p, 14));
             hbox.add_child(new St.Label({text: p.name, y_align: Clutter.ActorAlign.CENTER, style_class: 'aiu-header'}));
-            const meta = [p.label, res?.plan].filter(Boolean).join(' · ');
-            const metaLabel = new St.Label({text: meta, x_expand: true, y_align: Clutter.ActorAlign.CENTER, style_class: 'aiu-header-meta'});
-            metaLabel.clutter_text.ellipsize = 3;
-            hbox.add_child(metaLabel);
+            // Account label next to the name; the plan right-aligned.
+            const label = new St.Label({text: p.label ?? '', x_expand: true, y_align: Clutter.ActorAlign.CENTER, style_class: 'aiu-header-meta'});
+            label.clutter_text.ellipsize = 3;
+            hbox.add_child(label);
+            if (res?.plan)
+                hbox.add_child(new St.Label({text: res.plan, y_align: Clutter.ActorAlign.CENTER, style_class: 'aiu-plan'}));
             header.add_child(hbox);
             this.menu.addMenuItem(header);
 
