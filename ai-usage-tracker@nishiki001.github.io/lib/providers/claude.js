@@ -47,7 +47,6 @@ export default {
     apps: {ids: ['com.anthropic.Claude.desktop', 'claude-desktop.desktop', 'claude.desktop'], name: /^Claude$/},
     minInterval: 120,
     setup: 'Sign in to Claude Code (`claude`) with a Pro or Max subscription.',
-    cli: {cmd: 'claude', env: dir => ({CLAUDE_CONFIG_DIR: dir})},
     accounts: {kind: 'folder', hint: 'Claude config folder', example: '~/.claude-work',
         howto: 'Sign in with CLAUDE_CONFIG_DIR=<folder> claude'},
 

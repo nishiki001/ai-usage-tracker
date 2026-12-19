@@ -68,11 +68,9 @@ diverge, they're shown separately.
 
 ## Reading the dropdown
 
-Each account gets a block: its logo, name, label and plan, and a terminal
-button that opens its CLI (as that account). Every limit is one line: the
-bar, % used, and time until it resets. The small tick on a bar is where you
-would be at an even pace through that window; it turns red when you're
-using it up faster than that.
+Each account gets a block: its logo, name, label and plan. Every limit is
+one line: the bar, % used, and time until it resets. Limits that share a
+pool (Antigravity's Gemini and Claude & GPT models) sit under a heading.
 
 ## Several accounts per tool
 

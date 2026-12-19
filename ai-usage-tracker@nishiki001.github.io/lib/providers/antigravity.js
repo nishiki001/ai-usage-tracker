@@ -223,7 +223,6 @@ export default {
     apps: {ids: ['antigravity.desktop', 'antigravity-app.desktop', 'google-antigravity.desktop'], name: /^(Google )?Antigravity$/},
     minInterval: 120,
     setup: 'Install the Antigravity CLI (`agy`) and sign in, or open the Antigravity app.',
-    cli: {cmd: 'agy', env: dir => ({HOME: dir, DBUS_SESSION_BUS_ADDRESS: 'disabled:'})},
     accounts: {kind: 'folder', hint: 'Home folder for this account', example: '~/.agy-work',
         howto: 'Sign in with HOME=<folder> DBUS_SESSION_BUS_ADDRESS=disabled: agy login'},
 

@@ -61,7 +61,6 @@ export default {
     icons: ['muse', 'meta-muse', 'muse-code'],
     minInterval: 300,
     experimental: true,
-    cli: {cmd: 'muse', env: dir => ({MUSE_AUTH_PATH: dir.endsWith('.json') ? dir : `${dir}/auth.json`})},
     accounts: {kind: 'folder', hint: 'Folder with its auth.json', example: '~/.config/muse-work',
         howto: 'Sign in with MUSE_AUTH_PATH=<folder>/auth.json muse login'},
     setup: 'Sign in to the Muse CLI (`muse login`) with a Muse subscription.',

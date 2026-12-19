@@ -14,8 +14,7 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 
-import {makeSession, formatReset, headline, findProgram} from './lib/common.js';
-import {expandHome} from './lib/accounts.js';
+import {makeSession, formatReset, headline} from './lib/common.js';
 import {PROVIDERS, getProvider, fetchProvider} from './lib/registry.js';
 import {listAccounts, displayName} from './lib/accounts.js';
 import {NotifyState, thresholdToNotify, windowKey} from './lib/notify.js';
@@ -98,24 +97,6 @@ function ago(date) {
     return `${Math.floor(s / 3600)}h ago`;
 }
 
-// Where an even pace would put usage now: the share of the window gone by.
-// Null when the window's length or reset time is unknown.
-function paceFraction(meter, now = Date.now()) {
-    let len = meter.windowMs;
-    if (!len) {
-        const k = `${meter.key} ${meter.label}`.toLowerCase();
-        len = /five_hour|\b5h\b|session/.test(k) ? 5 * 3600e3
-            : /seven_day|weekly|7-day/.test(k) ? 7 * 86400e3
-                : /daily|\bday\b/.test(k) ? 86400e3 : null;
-    }
-    if (!len || !meter.resetsAt)
-        return null;
-    const left = meter.resetsAt - now;
-    if (left <= 0 || left > len)
-        return null;
-    return 1 - left / len;
-}
-
 const fixed = (text, width, cls, align = Clutter.ActorAlign.START) => {
     const l = new St.Label({text, width, style_class: cls, y_align: Clutter.ActorAlign.CENTER});
     l.clutter_text.x_align = align === Clutter.ActorAlign.END ? 2 /* Pango.Alignment.RIGHT */ : 0;
@@ -123,8 +104,7 @@ const fixed = (text, width, cls, align = Clutter.ActorAlign.START) => {
     return l;
 };
 
-// One limit on one line: "Weekly  [====|-----]  34%  4d 23h".
-// The tick marks where usage would be at an even pace through the window.
+// One limit on one line: "Weekly  [=====-----]  34%  4d 23h".
 const MeterItem = GObject.registerClass(
 class MeterItem extends PopupMenu.PopupBaseMenuItem {
     _init(meter, showLeft) {
@@ -140,16 +120,6 @@ class MeterItem extends PopupMenu.PopupBaseMenuItem {
             style_class: `aiu-bar-fill ${levelClass(meter.used)}`,
             width: Math.max(shown > 0 ? 3 : 0, Math.round(BAR_W * shown / 100)),
         }));
-        const pace = paceFraction(meter);
-        if (pace !== null) {
-            const at = showLeft ? 1 - pace : pace;
-            const ahead = meter.used > pace * 100 + 5; // burning faster than the window allows
-            track.add_child(new St.Widget({
-                style_class: `aiu-pace${ahead ? ' aiu-pace-ahead' : ''}`,
-                x: Math.min(BAR_W - 2, Math.max(0, Math.round(BAR_W * at) - 1)),
-                y: -3,
-            }));
-        }
         row.add_child(new St.Bin({child: track, y_align: Clutter.ActorAlign.CENTER, style_class: 'aiu-bar-bin'}));
 
         row.add_child(fixed(`${Math.round(shown)}%`, PCT_W, `aiu-meter-pct ${levelClass(meter.used)}`, Clutter.ActorAlign.END));
@@ -164,34 +134,6 @@ class MeterItem extends PopupMenu.PopupBaseMenuItem {
         this.add_child(box);
     }
 });
-
-// A terminal to run a tool's CLI in: the desktop's default, then common ones.
-const TERMINALS = [
-    ['xdg-terminal-exec'], ['ptyxis', '--'], ['kgx', '--'], ['gnome-terminal', '--'], ['kitty'],
-    ['ghostty', '-e'], ['alacritty', '-e'], ['foot'], ['wezterm', 'start', '--'], ['konsole', '-e'], ['xterm', '-e'],
-];
-
-function terminalArgv() {
-    for (const [cmd, ...rest] of TERMINALS) {
-        const found = GLib.find_program_in_path(cmd);
-        if (found)
-            return [found, ...rest];
-    }
-    return null;
-}
-
-/** argv that opens a terminal running the tool's CLI as this account, or null. */
-function cliArgv(p) {
-    const cli = p.provider?.cli;
-    const bin = cli && findProgram(cli.cmd);
-    const term = bin && terminalArgv();
-    if (!term)
-        return null;
-    const loc = p.account?.location ? expandHome(p.account.location) : '';
-    const env = loc && cli.env ? cli.env(loc) : {};
-    // Through env(1): single-instance terminals ignore the caller's environment.
-    return [...term, 'env', ...Object.entries(env).map(([k, v]) => `${k}=${v}`), bin];
-}
 
 function iconButton(iconName, tooltip, onClick) {
     const button = new St.Button({
@@ -463,7 +405,9 @@ class Indicator extends PanelMenu.Button {
         for (const p of visible) {
             const res = this._results.get(p.id);
 
-            // Account row: logo, name, "Label · Plan", button to open its CLI.
+            this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+
+            // Account row: logo, name, "Label · Plan".
             const header = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false, style_class: 'aiu-header-item'});
             const hbox = new St.BoxLayout({style_class: 'aiu-header-box', width: MENU_WIDTH});
             hbox.add_child(this._logo(p, 16));
@@ -472,17 +416,6 @@ class Indicator extends PanelMenu.Button {
             const metaLabel = new St.Label({text: meta, x_expand: true, y_align: Clutter.ActorAlign.CENTER, style_class: 'aiu-header-meta'});
             metaLabel.clutter_text.ellipsize = 3;
             hbox.add_child(metaLabel);
-            const argv = cliArgv(p);
-            if (argv) {
-                hbox.add_child(iconButton('utilities-terminal-symbolic', `Open ${p.provider.cli.cmd}`, () => {
-                    this.menu.close();
-                    try {
-                        Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE);
-                    } catch (e) {
-                        Main.notifyError('AI Usage Tracker', `Could not open a terminal: ${e.message}`);
-                    }
-                }));
-            }
             header.add_child(hbox);
             this.menu.addMenuItem(header);
 

@@ -63,7 +63,6 @@ export default {
     minInterval: 120,
     experimental: true,
     setup: 'Sign in to the Codex CLI (`codex login`) with a ChatGPT plan.',
-    cli: {cmd: 'codex', env: dir => ({CODEX_HOME: dir})},
     accounts: {kind: 'folder', hint: 'Codex home folder', example: '~/.codex-work',
         howto: 'Sign in with CODEX_HOME=<folder> codex login'},
 

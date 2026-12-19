@@ -31,7 +31,6 @@ export default {
     minInterval: 120,
     experimental: true,
     setup: 'Sign in to the Gemini CLI (`gemini`) with a Google account it supports.',
-    cli: {cmd: 'gemini', env: dir => ({HOME: GLib.path_get_dirname(dir)})},
     accounts: {kind: 'folder', hint: 'Folder containing oauth_creds.json', example: '~/.gemini-work/.gemini',
         howto: 'Sign in with HOME=<parent folder> gemini'},
 
