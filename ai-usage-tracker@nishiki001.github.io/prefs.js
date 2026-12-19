@@ -62,15 +62,33 @@ export default class AiUsageTrackerPrefs extends ExtensionPreferences {
         // --- Behaviour -------------------------------------------------------
         const behaviour = new Adw.PreferencesGroup({title: 'Behaviour'});
 
-        const styles = ['single', 'each'];
+        const styles = ['cycle', 'single', 'each'];
         const style = new Adw.ComboRow({
             title: 'Top bar shows',
-            subtitle: 'The single number is the limit closest to running out',
-            model: Gtk.StringList.new(['One icon and number', 'One number per tool']),
+            model: Gtk.StringList.new([
+                'Each tool in turn (flips between them)',
+                'One icon: the limit closest to running out',
+                'All tools side by side',
+            ]),
             selected: Math.max(0, styles.indexOf(settings.get_string('panel-style'))),
         });
-        style.connect('notify::selected', () => settings.set_string('panel-style', styles[style.selected]));
         behaviour.add(style);
+
+        const cycle = new Adw.SpinRow({
+            title: 'Flip to the next tool every (seconds)',
+            adjustment: new Gtk.Adjustment({lower: 2, upper: 60, step_increment: 1, page_increment: 5}),
+        });
+        settings.bind('cycle-interval', cycle, 'value', Gio.SettingsBindFlags.DEFAULT);
+        behaviour.add(cycle);
+
+        const syncStyle = () => {
+            cycle.sensitive = styles[style.selected] === 'cycle';
+        };
+        style.connect('notify::selected', () => {
+            settings.set_string('panel-style', styles[style.selected]);
+            syncStyle();
+        });
+        syncStyle();
 
         const remaining = new Adw.SwitchRow({
             title: 'Show usage left',

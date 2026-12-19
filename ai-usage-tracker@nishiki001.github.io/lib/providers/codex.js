@@ -46,6 +46,7 @@ export default {
     name: 'Codex',
     glyph: '◎',
     color: '#10a37f',
+    apps: {ids: ['codex.desktop', 'chatgpt.desktop'], name: /^(Codex|ChatGPT)$/},
     minInterval: 120,
     experimental: true,
     setup: 'Sign in to the Codex CLI (`codex login`) with a ChatGPT plan.',

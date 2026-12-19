@@ -7,12 +7,17 @@ used, right in the top bar, for **Claude, Antigravity, Codex, GitHub Copilot,
 Gemini CLI, Z.AI and OpenRouter**.
 
 ```
-⏲ 66%      <- one icon in the corner: usage left on the limit closest to running out
+[Claude logo] 66%   →  flips to  →  [Antigravity logo] 99%   →  …
 ```
 
-Click it for a dropdown with every limit of every tool as a bar, with a
-"resets in …" countdown. The number turns yellow when a limit is 70% used and
-red at 90%.
+One item in the corner that flips between the tools you use every few seconds,
+each with its logo and **usage left** on that tool's tightest limit. The number
+turns yellow when a limit is 70% used and red at 90%. Click it for a dropdown
+with every limit of every tool as a bar, with a "resets in …" countdown.
+
+Logos are taken from the tool's desktop app if you have it installed (Claude,
+Antigravity, ChatGPT/Codex); no vendor artwork ships with the extension. Tools
+without a desktop app show a coloured symbol instead.
 
 **Alerts:** you get a notification when any limit (5-hour, weekly, per-model,
 …) reaches **50, 70, 80 and 90%** used. Each step fires once per limit window,
@@ -20,8 +25,9 @@ and if usage jumps past several steps at once you get a single alert. It
 remembers what it already told you, so logging in again doesn't repeat alerts.
 The steps are configurable.
 
-**Settings** also let you show one number per tool instead
-(`✳ 66%  ✦ 88%  ⬢ 5%`), or show usage used instead of usage left.
+**Settings** let you change the flip interval, show just the single tightest
+limit across all tools, show every tool side by side, or show usage used
+instead of usage left.
 
 It needs **no setup** for tools you already use: it reads the logins those
 tools saved on your computer and hides any tool you don't have. It only ever

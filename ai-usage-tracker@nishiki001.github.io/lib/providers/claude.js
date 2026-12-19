@@ -41,6 +41,7 @@ export default {
     name: 'Claude',
     glyph: '✳',
     color: '#d97757',
+    apps: {ids: ['com.anthropic.Claude.desktop', 'claude-desktop.desktop', 'claude.desktop'], name: /^Claude$/},
     minInterval: 120,
     setup: 'Sign in to Claude Code (`claude`) with a Pro or Max subscription.',
 

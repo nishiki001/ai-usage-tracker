@@ -28,3 +28,6 @@
 .aiu-bar-fill.aiu-level-ok   { background-color: #8ccf7e; }
 .aiu-bar-fill.aiu-level-warn { background-color: #e5c07b; }
 .aiu-bar-fill.aiu-level-crit { background-color: #ef6b73; }
+
+.aiu-logo { margin: 0; }
+.aiu-header-box { spacing: 8px; }

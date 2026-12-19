@@ -39,6 +39,7 @@ export default {
     name: 'Antigravity',
     glyph: '✦',
     color: '#6ea8fe',
+    apps: {ids: ['antigravity.desktop', 'antigravity-app.desktop', 'google-antigravity.desktop'], name: /^(Google )?Antigravity$/},
     minInterval: 0,
     setup: 'Open the Antigravity app; quota is read from it while it runs.',
 

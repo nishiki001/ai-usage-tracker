@@ -8,12 +8,17 @@
     </key>
     <key name="panel-style" type="s">
       <choices>
+        <choice value="cycle"/>
         <choice value="single"/>
         <choice value="each"/>
       </choices>
-      <default>"single"</default>
-      <summary>Top bar: one icon and number ("single"), or one number per provider ("each")</summary>
-      <description>"single" shows the limit closest to running out, across all providers.</description>
+      <default>"cycle"</default>
+      <summary>Top bar: flip between tools ("cycle"), one number for the tightest limit ("single"), or every tool side by side ("each")</summary>
+    </key>
+    <key name="cycle-interval" type="i">
+      <range min="2" max="60"/>
+      <default>8</default>
+      <summary>Seconds each tool is shown before flipping to the next ("cycle" style)</summary>
     </key>
     <key name="show-remaining" type="b">
       <default>true</default>

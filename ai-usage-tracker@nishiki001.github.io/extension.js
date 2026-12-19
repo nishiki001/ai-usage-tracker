@@ -6,6 +6,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
+import Shell from 'gi://Shell';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -18,6 +19,32 @@ import {PROVIDERS, fetchProvider} from './lib/registry.js';
 import {NotifyState, thresholdToNotify, windowKey} from './lib/notify.js';
 
 const BAR_WIDTH = 240;
+const FLIP_MS = 170; // each half of the card-flip between tools
+
+// The provider's logo, borrowed from its desktop app if installed (so no
+// vendor artwork is shipped with the extension), else null.
+function appIcon(provider) {
+    if (!provider.apps)
+        return null;
+    const sys = Shell.AppSystem.get_default();
+    for (const id of provider.apps.ids ?? []) {
+        const app = sys.lookup_app(id);
+        if (app?.get_icon())
+            return app.get_icon();
+    }
+    if (provider.apps.name) {
+        const info = sys.get_installed().find(a => {
+            try {
+                return provider.apps.name.test(a.get_name()) && a.get_icon();
+            } catch (_e) {
+                return false;
+            }
+        });
+        if (info)
+            return info.get_icon();
+    }
+    return null;
+}
 
 function levelClass(pct) {
     if (pct === null || pct === undefined)
@@ -85,6 +112,8 @@ class Indicator extends PanelMenu.Button {
         this._busy = false;
         this._notifyState = new NotifyState();
         this._gicon = Gio.icon_new_for_string(`${ext.path}/icons/ai-usage-symbolic.svg`);
+        this._logos = new Map(PROVIDERS.map(p => [p.id, appIcon(p)]));
+        this._cycleId = null; // provider currently shown in "cycle" mode
 
         this._panelBox = new St.BoxLayout({style_class: 'panel-status-menu-box aiu-panel'});
         this.add_child(this._panelBox);
@@ -96,7 +125,7 @@ class Indicator extends PanelMenu.Button {
             }
         });
 
-        this._settingsIds = ['disabled-providers', 'panel-style', 'show-remaining', 'refresh-interval']
+        this._settingsIds = ['disabled-providers', 'panel-style', 'show-remaining', 'refresh-interval', 'cycle-interval']
             .map(k => this._settings.connect(`changed::${k}`, () => {
                 this._restartTimer();
                 this._redraw();
@@ -123,6 +152,13 @@ class Indicator extends PanelMenu.Button {
     }
 
     _restartTimer() {
+        if (this._cycleTimerId)
+            GLib.source_remove(this._cycleTimerId);
+        this._cycleTimerId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT,
+            Math.max(2, this._settings.get_int('cycle-interval')), () => {
+                this._cycleNext();
+                return GLib.SOURCE_CONTINUE;
+            });
         if (this._timerId)
             GLib.source_remove(this._timerId);
         const interval = Math.max(30, this._settings.get_int('refresh-interval'));
@@ -187,21 +223,52 @@ class Indicator extends PanelMenu.Button {
         });
     }
 
+    // Logo for a provider: its app icon, or its coloured glyph as a fallback.
+    _logo(p, size = null) {
+        const gicon = this._logos.get(p.id);
+        if (gicon) {
+            return new St.Icon({
+                gicon, y_align: Clutter.ActorAlign.CENTER,
+                style_class: size ? 'aiu-logo' : 'system-status-icon aiu-logo',
+                ...(size ? {icon_size: size} : {}),
+            });
+        }
+        return new St.Label({
+            text: p.glyph, y_align: Clutter.ActorAlign.CENTER,
+            style_class: 'aiu-glyph', style: `color: ${p.color};`,
+        });
+    }
+
+    _providerItem(p) {
+        const res = this._results.get(p.id);
+        const item = new St.BoxLayout({style_class: 'aiu-panel-item'});
+        item.add_child(this._logo(p));
+        item.add_child(this._pctLabel(headline(res), res?.stale));
+        return item;
+    }
+
     _renderPanel() {
         this._panelBox.destroy_all_children();
+        this._cycleSlot = null;
         const visible = this._visible();
+        const style = this._settings.get_string('panel-style');
 
-        if (this._settings.get_string('panel-style') === 'each' && visible.length) {
-            for (const p of visible) {
-                const res = this._results.get(p.id);
-                const item = new St.BoxLayout({style_class: 'aiu-panel-item'});
-                item.add_child(new St.Label({
-                    text: p.glyph, y_align: Clutter.ActorAlign.CENTER,
-                    style_class: 'aiu-glyph', style: `color: ${p.color};`,
-                }));
-                item.add_child(this._pctLabel(headline(res), res?.stale));
-                this._panelBox.add_child(item);
+        if (style === 'each' && visible.length) {
+            for (const p of visible)
+                this._panelBox.add_child(this._providerItem(p));
+            return;
+        }
+
+        if (style === 'cycle' && visible.length) {
+            // One slot that flips between tools; see _cycleNext().
+            let cur = visible.find(p => p.id === this._cycleId);
+            if (!cur) {
+                cur = visible[0];
+                this._cycleId = cur.id;
             }
+            this._cycleSlot = new St.Bin({child: this._providerItem(cur), y_align: Clutter.ActorAlign.CENTER});
+            this._cycleSlot.set_pivot_point(0.5, 0.5);
+            this._panelBox.add_child(this._cycleSlot);
             return;
         }
 
@@ -210,6 +277,40 @@ class Indicator extends PanelMenu.Button {
         const pcts = visible.map(p => headline(this._results.get(p.id))).filter(v => v !== null);
         if (visible.length)
             this._panelBox.add_child(this._pctLabel(pcts.length ? Math.max(...pcts) : null, false));
+    }
+
+    // Flip the cycling slot over to the next connected tool.
+    _cycleNext() {
+        const slot = this._cycleSlot;
+        if (!slot || this._flipping)
+            return;
+        const visible = this._visible();
+        if (visible.length < 2)
+            return;
+        const i = visible.findIndex(p => p.id === this._cycleId);
+        const next = visible[(i + 1) % visible.length];
+        this._flipping = true;
+        slot.ease({
+            scale_y: 0,
+            duration: FLIP_MS,
+            mode: Clutter.AnimationMode.EASE_IN_QUAD,
+            onStopped: () => {
+                if (this._destroyed || slot !== this._cycleSlot) {
+                    this._flipping = false;
+                    return;
+                }
+                this._cycleId = next.id;
+                slot.child = this._providerItem(next);
+                slot.ease({
+                    scale_y: 1,
+                    duration: FLIP_MS,
+                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                    onStopped: () => {
+                        this._flipping = false;
+                    },
+                });
+            },
+        });
     }
 
     _rebuildMenu() {
@@ -222,8 +323,9 @@ class Indicator extends PanelMenu.Button {
             const res = this._results.get(p.id);
 
             const header = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
-            const hbox = new St.BoxLayout({x_expand: true});
-            hbox.add_child(new St.Label({text: `${p.glyph}  ${p.name}`, x_expand: true, style_class: 'aiu-header', style: `color: ${p.color};`}));
+            const hbox = new St.BoxLayout({x_expand: true, style_class: 'aiu-header-box'});
+            hbox.add_child(this._logo(p, 16));
+            hbox.add_child(new St.Label({text: p.name, x_expand: true, y_align: Clutter.ActorAlign.CENTER, style_class: 'aiu-header'}));
             if (res?.plan)
                 hbox.add_child(new St.Label({text: res.plan, style_class: 'aiu-plan'}));
             header.add_child(hbox);
@@ -303,6 +405,10 @@ class Indicator extends PanelMenu.Button {
         if (this._timerId) {
             GLib.source_remove(this._timerId);
             this._timerId = 0;
+        }
+        if (this._cycleTimerId) {
+            GLib.source_remove(this._cycleTimerId);
+            this._cycleTimerId = 0;
         }
         for (const id of this._settingsIds ?? [])
             this._settings.disconnect(id);
